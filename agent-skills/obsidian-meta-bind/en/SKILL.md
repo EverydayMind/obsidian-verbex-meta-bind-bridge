@@ -1,0 +1,95 @@
+---
+name: Obsidian Meta Bind Guide
+description: Helps write and check Meta Bind input fields, view fields and buttons, and read or change the values they show, through Verbex Meta Bind Bridge.
+trigger_keywords: [meta bind, metabind, meta-bind, input field, view field, "INPUT[", "VIEW[", "BUTTON[", meta-bind-button, slider, toggle, dropdown]
+applies_to: [markdown]
+preferred-tools:
+  - plg__verbex-meta-bind-bridge__note_fields
+required-plugins: [verbex-meta-bind-bridge, obsidian-meta-bind-plugin]
+---
+
+Apply this skill when the user wants Meta Bind fields in a note (input fields, view fields, buttons), asks what such fields show or do, or wants to change a value that a field shows.
+
+## What Meta Bind is
+
+Meta Bind turns small declarations inside a note into live controls. Every value is a frontmatter property of a note:
+
+- `INPUT[type(arguments):property]` shows an input (toggle, slider, select, date, ...) that edits a property.
+- `VIEW[expression][type:writeTarget]` shows a value computed from properties, for example `VIEW[{spent} / {budget} * 100]`.
+- Buttons are `meta-bind-button` code blocks (YAML) and can be placed inline with `BUTTON[id]`.
+
+## Tool: `note_fields` (Verbex Meta Bind Bridge)
+
+`note_fields` checks fields with Meta Bind's own parser. It never changes a file and never presses a button.
+
+- `{"path": "<note>"}` lists every field in that note: what it is bound to, the stored value, the allowed values, what a VIEW shows, what each button would do, and every problem Meta Bind would silently ignore.
+- `{"path": "<note>", "text": "<markdown>"}` checks Markdown you plan to put into that note, before you write it.
+- When a result is cut, call again with `from_line` as the result says.
+
+## Workflow
+
+1. To know which fields a note has, their values or what a button does, call `note_fields` with `path`. Do not guess from `read_file`: many mistakes look fine as text.
+2. To add or fix fields: write the Markdown, call `note_fields` with `path` and `text`, fix every line marked `warning` or `error`, and repeat until it says the text is valid. The note must exist first; create it before checking.
+3. Insert the checked text with the host's file edit tool (it goes through approval). Then call `note_fields` with `path` again. Say that fields were added only after this check.
+4. To change a value a field shows, edit the frontmatter of the note that stores it with `update_frontmatter`. Use a value from the allowed values `note_fields` listed (same spelling, same type: a number for sliders, true/false for toggles). If the field is bound to another note (`Other Note#property`), edit that note.
+5. If the result says a field writes notes or runs JavaScript when shown, tell the user before inserting it.
+
+## Buttons
+
+Verbex cannot press Meta Bind buttons. Never say you pressed one. Explain what the button does from `note_fields`. When the same change can be made with Verbex tools through approval (a property change with `update_frontmatter`, a new note with `create_from_template` or `write_file`), offer it or do it. Do not imitate `command`, `js` or `inlineJS` actions.
+
+## Showing syntax in chat
+
+Put Meta Bind syntax only inside a ```` ```text ```` fenced block in your answer. Inline code in a chat answer can become a live field bound to the note that is open.
+
+## Syntax that works
+
+Inline fields go inside backticks, whole: `` `INPUT[toggle:done]` ``. Text such as `%` goes outside the backticks.
+
+| Input type | Inline | Main arguments | Stores |
+| --- | --- | --- | --- |
+| `toggle` | yes | `onValue(x)`, `offValue(y)` | true/false (or the on/off values) |
+| `slider` | yes | `minValue(0)`, `maxValue(100)`, `stepSize(5)`, `addLabels` | number |
+| `number`, `text`, `textArea` | yes | `placeholder(...)` | number / text |
+| `inlineSelect` | yes | `option(value)` or `option(value, label)` for each choice | one value |
+| `select`, `multiSelect` | **block only** | `option(...)` | one value / list |
+| `date`, `datePicker`, `time` | yes | | date text |
+| `inlineList` | yes | | list |
+| `list`, `progressBar`, `editor` | **block only** | | list / number / text |
+
+- Block only means a ```` ```meta-bind ```` code block that holds exactly one declaration.
+- Bind targets: `property`, `nested.property`, `Other Note#property` (another note, found like a link), `memory^name` (temporary, not saved).
+- VIEW: `{property}` and `{Other Note#property}` inside the expression. Types `math` (default), `text`, `link`, `image`. `VIEW[...][math:property]` **writes** the result to `property` every time the note is shown.
+- Buttons:
+
+````text
+```meta-bind-button
+label: New meeting
+style: primary
+id: new-meeting
+hidden: true
+actions:
+  - type: templaterCreateNote
+    templateFile: Templates/Meeting.md
+    folderPath: Meetings
+    fileName: New meeting
+```
+`BUTTON[new-meeting]`
+````
+
+`label` and `style` (default, primary, destructive, plain) are required. Action types: `command`, `js`, `inlineJS`, `open`, `input`, `sleep`, `createNote`, `templaterCreateNote`, `runTemplaterFile`, `updateMetadata`, `replaceInNote`, `replaceSelf`, `regexpReplaceInNote`, `insertIntoNote`.
+
+## Traps
+
+- Choices are `option(value)`. `select(a, b)` has no choices; Meta Bind only warns.
+- Ranges are `minValue`, `maxValue`, `stepSize`. `min(0)` is ignored.
+- `createNote` takes no template. A template needs `templaterCreateNote` and the Templater plugin. Unknown keys such as `template:` are dropped silently.
+- `js`, `inlineJS`, JS view fields and `updateMetadata` with `evaluate: true` need the JS Engine plugin and Meta Bind's JavaScript setting (off by default).
+- Choice values must match the values the notes really use. Check them with `find_by_property` (`fields` shows the value distribution).
+- There is no `BIND[...]` syntax and no Meta Bind callout. Use only the forms above.
+
+## With Bases and Chart Hands
+
+- A Base table and Meta Bind fields show the same frontmatter. A dashboard can embed a Base view (`![[Projects.base#Active]]`) next to VIEW fields that read other notes.
+- For totals or averages per group, use the Base with `render_base`; when `render_base` offers `summaries`, pass them (for example `{"budget": "Sum"}`) instead of adding numbers yourself.
+- Chart Hands cannot read `.base` files. Pass the numbers from `render_base` as `labels` and `series` values to `build_chart`. A chart is a copy of today's values; say that it must be rebuilt when the values change.
