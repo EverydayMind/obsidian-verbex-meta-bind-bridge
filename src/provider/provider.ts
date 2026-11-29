@@ -1,0 +1,127 @@
+import type { AssetsDescriptor, ReadAssetResult } from '../../contracts/agentinterop/host-capabilities-v1/protocol'
+import { checkCancelled, noteFields, noteFieldsArgs, NoteFieldsError, type NotePorts } from '../metabind/noteFields'
+import { DeclarationShapeError } from '../metabind/parse'
+import { exampleCall } from '../metabind/report'
+import { describeAgentAssets, readAgentAsset } from './agentSkills'
+import { buildToolAvailability, type ToolAvailability } from './availability'
+import { resolveMetaBind } from './capabilities'
+import { buildDescriptor } from './descriptor'
+import type { MetaBindStatus } from './hostSupport'
+import { META_ERROR, META_EVIDENCE_PATHS, TOOL_NAMES, type InvocationContext, type JsonObject, type ToolResult } from './protocol'
+
+export type BridgePorts = NotePorts & {
+  hostSupported(): boolean
+  metaBind(): MetaBindStatus
+  locale(): 'ko' | 'en'
+}
+
+type Provider = {
+  protocol: 'agentinterop'
+  protocolVersion: 1
+  describe(): JsonObject
+  callTool(name: string, args: unknown, ctx?: InvocationContext): Promise<ToolResult>
+  dispose(): Promise<void>
+  describeAssets?(): AssetsDescriptor
+  readAsset?(request: unknown): ReadAssetResult
+  toolAvailability?(): ToolAvailability
+}
+
+export type BridgeRuntime = { provider: Provider; syncHostMembers(): boolean; dispose(): void }
+
+const HOST_MEMBERS = ['describeAssets', 'readAsset', 'toolAvailability'] as const
+const EXAMPLE_PATH = 'Projects/Alpha.md'
+
+function errorResult(code: string, message: string, evidencePaths?: string[]): ToolResult {
+  return {
+    isError: true,
+    content: [{ type: 'text', text: message }],
+    _meta: {
+      [META_ERROR]: { code, retryable: code === 'METABIND_NOT_READY' },
+      ...(evidencePaths === undefined ? {} : { [META_EVIDENCE_PATHS]: evidencePaths }),
+    },
+  }
+}
+
+const retry = (code: string, message: string, path = EXAMPLE_PATH): ToolResult =>
+  errorResult(code, `${message} Call ${exampleCall(path)}.`)
+
+export function createBridgeRuntime(ports: BridgePorts, version: string): BridgeRuntime {
+  let disposed = false
+  const dispose = () => {
+    disposed = true
+    for (const member of HOST_MEMBERS) Reflect.deleteProperty(provider, member)
+  }
+
+  const provider: Provider = {
+    protocol: 'agentinterop',
+    protocolVersion: 1,
+    describe() {
+      return buildDescriptor(version, syncHostMembers())
+    },
+    async callTool(name, args, ctx): Promise<ToolResult> {
+      if (disposed) return retry('DISPOSED', 'Verbex Meta Bind Bridge is shutting down. Wait for it to load again.')
+      const [tool] = TOOL_NAMES
+      if (name !== tool) return retry('UNKNOWN_TOOL', 'This bridge offers note_fields.')
+      let path = EXAMPLE_PATH
+      let metaBindVersion: string | undefined
+      try {
+        checkCancelled(ctx?.signal)
+        if (!ports.hostSupported()) return retry('HOST_UNSUPPORTED', 'Update Verbex to use Verbex Meta Bind Bridge.')
+        const input = noteFieldsArgs(args)
+        path = input.path
+        const resolved = resolveMetaBind(ports.metaBind(), tool)
+        metaBindVersion = resolved.version
+        if (!resolved.ok) {
+          switch (resolved.problem) {
+            case 'disabled': return retry('METABIND_DISABLED', 'Enable Meta Bind in Settings → Community plugins.', path)
+            case 'not_ready': return retry('METABIND_NOT_READY', 'Wait a few seconds for Meta Bind to finish starting.', path)
+            case 'api_missing': return retry('METABIND_API_UNAVAILABLE', 'This Meta Bind version lacks a required parser or settings. Use Meta Bind 1.5.x.', path)
+          }
+        }
+        const result = await noteFields(ports, resolved.parser, resolved.settings, input, ctx?.signal)
+        checkCancelled(ctx?.signal)
+        if (disposed) return retry('DISPOSED', 'Wait for Verbex Meta Bind Bridge to load again.', path)
+        return { content: [{ type: 'text', text: result.text }], _meta: { [META_EVIDENCE_PATHS]: result.evidencePaths } }
+      } catch (error) {
+        if (ctx?.signal?.aborted || (error instanceof NoteFieldsError && error.code === 'CANCELLED')) {
+          return retry('CANCELLED', 'The call was cancelled. Start a new call if needed.', path)
+        }
+        if (error instanceof NoteFieldsError) return errorResult(error.code, error.message, error.evidencePaths)
+        if (error instanceof DeclarationShapeError) {
+          const current = metaBindVersion ? ` (${metaBindVersion.slice(0, 48)})` : ''
+          return retry('METABIND_API_UNAVAILABLE', `This Meta Bind version${current} returns a different declaration shape; tested with 1.5.x. Use a compatible Meta Bind version.`, path)
+        }
+        return retry('INTERNAL', 'The bridge could not complete the inspection. Check that the note opens in Obsidian.', path)
+      }
+    },
+    async dispose(): Promise<void> {
+      dispose()
+    },
+  }
+
+  function syncHostMembers(): boolean {
+    const supported = !disposed && ports.hostSupported()
+    if (supported && !Object.hasOwn(provider, 'describeAssets')) {
+      const members = {
+        describeAssets: () => {
+          if (disposed) throw new Error('Provider disposed')
+          return describeAgentAssets()
+        },
+        readAsset: (request: unknown) => {
+          if (disposed) throw new Error('Provider disposed')
+          return readAgentAsset(request)
+        },
+        toolAvailability: () => buildToolAvailability(() => ports.metaBind(), () => ports.locale()),
+      }
+      for (const member of HOST_MEMBERS) {
+        Object.defineProperty(provider, member, { value: members[member], enumerable: true, writable: true, configurable: true })
+      }
+    } else if (!supported) {
+      for (const member of HOST_MEMBERS) Reflect.deleteProperty(provider, member)
+    }
+    return supported
+  }
+
+  syncHostMembers()
+  return { provider, syncHostMembers, dispose }
+}

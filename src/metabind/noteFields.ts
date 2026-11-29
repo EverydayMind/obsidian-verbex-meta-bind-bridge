@@ -1,0 +1,245 @@
+import { MAX_PATH_CHARS, MAX_TEXT_CHARS } from '../provider/descriptor'
+import { buttonIndex, describeGroup, inspectButton, linkTarget, type ButtonPorts } from './buttons'
+import { parseDeclaration, range, record, requireShape, type BindTarget, type Diagnostic, type MetaBindSettings, type ParsedDeclaration, type ParserPort } from './parse'
+import { CORRECTED_MARKDOWN, exampleCall, report, type ReportEntry } from './report'
+import { scanDeclarations } from './scan'
+import { describeTarget, propertyPath, showValue, similarProperty, storedValue, TEMPORARY, type FrontmatterPort } from './values'
+import { evaluateMath, evaluateText, type ViewPart } from './viewEval'
+
+export const MAX_EVIDENCE_PATHS = 150
+const EXAMPLE_PATH = 'Projects/Alpha.md'
+
+export type NotePorts = Pick<ButtonPorts, 'parseYaml' | 'resolveLink'> & {
+  noteExists(path: string): boolean
+  findNotesByBasename(lowercaseBasename: string): string[]
+  readNote(path: string): Promise<string>
+  frontmatter: FrontmatterPort
+}
+
+export class NoteFieldsError extends Error {
+  constructor(
+    readonly code: 'INVALID_ARGUMENT' | 'NOT_FOUND' | 'SOURCE_LIMIT' | 'CANCELLED',
+    message: string,
+    readonly evidencePaths?: string[],
+  ) {
+    super(message)
+  }
+}
+
+export function normalizeNotePath(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const value = raw.trim().replace(/\\/g, '/').replace(/^\/+/, '')
+  if (!value || value.length > MAX_PATH_CHARS || Array.from(value).some((char) => char.charCodeAt(0) < 32)) return undefined
+  if (value.split('/').some((part) => part === '..' || part === '.' || part === '')) return undefined
+  return /\.md$/i.test(value) ? value : undefined
+}
+
+export function noteFieldsArgs(args: unknown): { path: string; text?: string; fromLine: number } {
+  const reject = (message: string, path = EXAMPLE_PATH, draft = false): never => {
+    throw new NoteFieldsError('INVALID_ARGUMENT', `${message} Use ${exampleCall(path, undefined, draft ? CORRECTED_MARKDOWN : undefined)}.`)
+  }
+  if (!record(args)) return reject('Arguments must be an object.')
+  const path = normalizeNotePath(args.path)
+  if (!path || (args.path as string).length > MAX_PATH_CHARS) return reject('path must be an existing vault-relative .md path of at most 512 characters.')
+  const unknown = Object.keys(args).find((key) => !['path', 'text', 'from_line'].includes(key))
+  if (unknown !== undefined) return reject(`Unknown argument ${JSON.stringify(unknown.slice(0, 80))}. Allowed keys are path, text, and from_line.`, path, typeof args.text === 'string')
+  if (args.text !== undefined && (typeof args.text !== 'string' || args.text.length > MAX_TEXT_CHARS)) {
+    return reject('text must be Markdown of at most 20,000 characters.', path, true)
+  }
+  const fromLine = args.from_line === undefined ? 1 : args.from_line
+  if (typeof fromLine !== 'number' || !Number.isInteger(fromLine) || fromLine < 1) {
+    return reject('from_line must be an integer of 1 or greater.', path, args.text !== undefined)
+  }
+  return { path, text: args.text, fromLine }
+}
+
+type Inspection = {
+  path: string
+  draft: boolean
+  targets: FrontmatterPort
+  settings: MetaBindSettings
+  buttons: ReturnType<typeof buttonIndex>
+  ports: ButtonPorts
+}
+
+function valueFacts(target: BindTarget, context: Inspection, reference = false): { value: unknown; fact: string } {
+  if (target.storagePath) context.ports.addEvidence(target.storagePath)
+  const value = storedValue(target, context.targets)
+  if (target.storageType !== 'frontmatter') return { value, fact: `${describeTarget(target)} — ${TEMPORARY}` }
+  if (reference && value === undefined) {
+    const hint = similarProperty(target, context.targets)
+    return {
+      value,
+      fact: `{${propertyPath(target)}} has no value in ${target.storagePath}${hint ? ` (similar property there: ${hint})` : ''}`,
+    }
+  }
+  return { value, fact: `${describeTarget(target)} — stored value: ${showValue(value)}` }
+}
+
+function writeFact(target: BindTarget, context: Inspection): string {
+  if (target.storagePath) context.ports.addEvidence(target.storagePath)
+  return target.storageType === 'frontmatter' ? `${propertyPath(target)} in ${target.storagePath}` : describeTarget(target)
+}
+
+function inputFacts(details: Extract<NonNullable<ParsedDeclaration['details']>, { kind: 'input' }>, context: Inspection, diagnostics: Diagnostic[]): string[] {
+  const { type, target, args, hints } = details
+  const binding = target && valueFacts(target, context)
+  const value = binding?.value
+  const facts = [`Input type: ${type}.${binding ? '' : ' No bind target.'}`]
+  if (binding) facts.push(binding.fact)
+  const options = args.filter((arg) => arg.name === 'option')
+  const dynamic = args.filter((arg) => arg.name === 'optionQuery' || arg.name === 'optionSource')
+  if (options.length) {
+    facts.push(`Allowed options: ${options.map((arg) => showValue(arg.value)).join(', ')}.`)
+  }
+  if (['select', 'inlineSelect'].includes(type) && !dynamic.length && value !== undefined && value !== null &&
+    !options.some((arg) => arg.value === value)) diagnostics.push({ level: 'warning', effect: 'Meta Bind shows no option selected.' })
+  for (const source of dynamic) facts.push(`Options come from ${showValue(source.value)}; not listed.`)
+  if (type === 'slider' || type === 'progressBar') {
+    const [min, max, step] = range(args)
+    facts.push(`Allowed range: ${min}–${max}, stepSize ${step}.`)
+    const number = typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : value
+    if (min < max && typeof number === 'number' && (number < min || number > max)) {
+      diagnostics.push({ level: 'warning', effect: `Stored value is shown clamped to ${Math.max(min, Math.min(max, number))}.` })
+    }
+  }
+  if (type === 'toggle') {
+    const on = args.find((arg) => arg.name === 'onValue')?.value ?? true
+    const off = args.find((arg) => arg.name === 'offValue')?.value ?? false
+    facts.push(`Allowed values: onValue ${showValue(on)}, offValue ${showValue(off)}.`)
+  }
+  const fallback = args.find((arg) => arg.name === 'defaultValue')
+  if (fallback) facts.push(`defaultValue ${showValue(fallback.value)} (display only).`)
+  return [...facts, ...hints]
+}
+
+function inspect(declaration: ParsedDeclaration, context: Inspection): ReportEntry {
+  const diagnostics = [...declaration.diagnostics]
+  const entry: ReportEntry = { declaration, diagnostics, facts: [] }
+  const details = declaration.details
+  if (!details) return entry
+  const { facts } = entry
+  const js = context.settings.enableJs === true
+  switch (details.kind) {
+    case 'input': facts.push(...inputFacts(details, context, diagnostics)); break
+    case 'view': {
+      facts.push(`View type: ${details.type}.`)
+      const parts: ViewPart[] = details.template.map((part) => {
+        if (typeof part === 'string') return part
+        const { value, fact } = valueFacts(part, context, true)
+        facts.push(fact)
+        if (part.storageType === 'frontmatter' && value === undefined) {
+          diagnostics.push({ level: 'warning', effect: `Missing frontmatter property {${propertyPath(part)}}.` })
+        }
+        return { target: part, value }
+      })
+      if (details.writeTo) {
+        facts.push(`This VIEW writes its result to ${writeFact(details.writeTo, context)} every time a note containing it is shown.`)
+        entry.runsOnRender = true
+      }
+      const hasError = diagnostics.some(({ level }) => level === 'error')
+      if (details.type === 'math') {
+        const evaluation = evaluateMath(parts)
+        if (evaluation.code === 'UNBALANCED_DELIMITERS') diagnostics.push({ level: 'error', effect: evaluation.text })
+        else if (!hasError) facts.push(`Display: ${evaluation.text}`)
+      }
+      if (details.type === 'text' && !hasError) {
+        facts.push(`Display: ${evaluateText(parts, context.settings.viewFieldDisplayNullAsEmpty === true)}`)
+        if (details.markdown) facts.push('Meta Bind renders this as Markdown.')
+      }
+      break
+    }
+    case 'js':
+      facts.push(`Runs JavaScript each time it is shown (needs JS Engine and Meta Bind JavaScript on; now ${js ? 'on' : 'off'}).`)
+      entry.runsOnRender = true
+      for (const { name, target } of details.targets) {
+        if (target.storagePath) context.ports.addEvidence(target.storagePath)
+        facts.push(`${name} → ${describeTarget(target)}${target.storageType === 'frontmatter' ? '' : ` — ${TEMPORARY}`}`)
+      }
+      if (details.writeTo) facts.push(`Writes its result to ${writeFact(details.writeTo, context)}.`)
+      break
+    case 'group': {
+      const group = describeGroup(details.ids, context.buttons, context.draft)
+      facts.push(...group.facts)
+      diagnostics.push(...group.diagnostics)
+      break
+    }
+    case 'button': {
+      const info = inspectButton(details.config, declaration.source, context.path, js, context.ports)
+      const conflict = context.buttons.conflicts.get(declaration)
+      if (conflict) diagnostics.push(conflict)
+      facts.push(...info.facts)
+      diagnostics.push(...info.diagnostics)
+      break
+    }
+    case 'embed': {
+      const source = declaration.source.split('\n').map((line) => line.trim()).filter(Boolean)
+      if (!source.length) {
+        facts.push('Empty embed.')
+        break
+      }
+      const target = source.length === 1 ? linkTarget(source[0], false) : undefined
+      const destination = target && context.ports.resolveLink(target, context.path)
+      if (destination) {
+        context.ports.addEvidence(destination)
+        facts.push(`${source[0]} embeds ${destination}; fields inside it bind to the embedding note.`)
+      } else {
+        diagnostics.push({ level: 'error', effect: target ? `Embed target ${target} was not found.` : 'A meta-bind-embed block needs one internal note link.' })
+      }
+      break
+    }
+  }
+  return entry
+}
+
+export function checkCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new NoteFieldsError('CANCELLED', 'The call was cancelled.')
+}
+
+export async function noteFields(ports: NotePorts, parser: ParserPort, settings: MetaBindSettings, args: ReturnType<typeof noteFieldsArgs>, signal?: AbortSignal) {
+  const { path, text, fromLine } = args
+  if (!ports.noteExists(path)) {
+    const basename = path.slice(path.lastIndexOf('/') + 1, -3).toLowerCase()
+    const candidates = [...ports.findNotesByBasename(basename)].sort().slice(0, 5)
+    if (candidates.length) {
+      const calls = candidates.map((candidate) => `- ${JSON.stringify(candidate)} → ${exampleCall(candidate)}`)
+      throw new NoteFieldsError('NOT_FOUND', `Note ${JSON.stringify(path)} was not found. Use a matching note path:\n${calls.join('\n')}`, candidates)
+    }
+    throw new NoteFieldsError('NOT_FOUND', 'Meta Bind checks bind targets against an existing note. Create the note first (it goes through approval), then call note_fields with path and text.')
+  }
+  const markdown = text ?? await ports.readNote(path)
+  checkCancelled(signal)
+  const { excludedFolders = [], buttonTemplates = [] } = settings
+  requireShape(Array.isArray(excludedFolders) && excludedFolders.every((folder) => typeof folder === 'string') && Array.isArray(buttonTemplates))
+  const excluded = excludedFolders.some((folder) => path.startsWith(folder))
+  const evidence = new Set([path])
+  const addEvidence = (source: string) => {
+    evidence.add(source)
+    if (evidence.size > MAX_EVIDENCE_PATHS) {
+      throw new NoteFieldsError('SOURCE_LIMIT', `This result refers to more than 150 notes. Check a smaller Markdown excerpt with ${exampleCall(EXAMPLE_PATH, undefined, CORRECTED_MARKDOWN)}, using the path of the original note.`)
+    }
+  }
+  const parsed: ParsedDeclaration[] = []
+  for (const declaration of scanDeclarations(markdown)) {
+    checkCancelled(signal)
+    if (declaration.line >= fromLine || declaration.kind === 'button block') {
+      parsed.push(parseDeclaration(declaration, path, parser, settings))
+    }
+  }
+  const buttons = buttonIndex(parsed, buttonTemplates)
+  const frontmatter = new Map<string, unknown>()
+  const context: Inspection = {
+    path, draft: text !== undefined, settings, buttons,
+    targets: (source) => {
+      if (!frontmatter.has(source)) frontmatter.set(source, ports.frontmatter(source))
+      return frontmatter.get(source)
+    },
+    ports: { parseYaml: ports.parseYaml, resolveLink: ports.resolveLink, parser, addEvidence },
+  }
+  const entries: ReportEntry[] = []
+  for (const declaration of parsed) {
+    checkCancelled(signal)
+    if (declaration.line >= fromLine) entries.push(inspect(declaration, context))
+  }
+  return { text: report(path, entries, text !== undefined, excluded, fromLine), evidencePaths: [...evidence] }
+}
