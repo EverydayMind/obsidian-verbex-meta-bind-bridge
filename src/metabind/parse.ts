@@ -191,7 +191,7 @@ function parseView(source: string, path: string, parser: ParserPort): Pick<Parse
     details: {
       kind: 'view', type: data.viewFieldType,
       template: data.templateDeclaration.map((part: unknown) => typeof part === 'string' ? part : bindTarget(part)),
-      writeTo: optionalTarget(data.writeToBindTarget), markdown: args.some((arg) => arg.name === 'renderMarkdown'),
+      writeTo: optionalTarget(data.writeToBindTarget), markdown: args.find((arg) => arg.name === 'renderMarkdown')?.value === true,
     },
   }
 }

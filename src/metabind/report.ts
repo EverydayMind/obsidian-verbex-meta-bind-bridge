@@ -2,6 +2,7 @@ import type { Diagnostic, ParsedDeclaration } from './parse'
 
 const BUDGET = 10_000
 export const CORRECTED_MARKDOWN = '<corrected Markdown>'
+export const SAME_TEXT = '<the same text>'
 export type ReportEntry = { declaration: ParsedDeclaration; diagnostics: Diagnostic[]; facts: string[]; runsOnRender?: boolean }
 
 function clip(text: string, max: number): string {
@@ -30,19 +31,51 @@ export function exampleCall(path: string, fromLine?: number, text?: string): str
   })})`
 }
 
-export function report(path: string, entries: ReportEntry[], draft: boolean, excluded: boolean, fromLine: number): string {
+function problemLineList(lines: number[], limit: number): string {
+  const exact = lines.join(', ')
+  if (exact.length <= limit) return exact
+  const ranges: string[] = []
+  let used = 0
+  for (let start = 0; start < lines.length;) {
+    let end = start
+    while (lines[end + 1] === lines[end] + 1) end++
+    const range = start === end ? String(lines[start]) : `${lines[start]}–${lines[end]}`
+    used += range.length + 2
+    if (used > limit - 24) return `${ranges.join(', ')}, and ${lines.length - start} more`
+    ranges.push(range)
+    start = end + 1
+  }
+  return ranges.join(', ')
+}
+
+export function report(path: string, allEntries: ReportEntry[], draft: boolean, excluded: boolean, fromLine: number): string {
   const totals = { ok: 0, warning: 0, error: 0 }
-  for (const entry of entries) totals[status(entry)]++
+  const problems = new Set<number>()
+  for (const entry of allEntries) {
+    const level = status(entry)
+    totals[level]++
+    if (draft && level !== 'ok') problems.add(entry.declaration.line)
+  }
+  const entries = allEntries.filter(({ declaration }) => declaration.line >= fromLine)
   const scope = `${draft ? 'in the given text for ' : ''}${JSON.stringify(path)}`
   const exclusion = excluded ? ' Meta Bind does not render inline fields in this folder (excluded folders setting).' : ''
-  const header = `${scope}: ${entries.length} Meta Bind declarations — ${totals.ok} ok, ${totals.warning} warnings, ${totals.error} errors.${exclusion}`
+  const countScope = draft ? ' (whole text)' : ''
+  const header = `${scope}: ${allEntries.length} Meta Bind declarations${countScope} — ${totals.ok} ok, ${totals.warning} warnings, ${totals.error} errors.${exclusion}`
+  const corrected = exampleCall(path, undefined, CORRECTED_MARKDOWN)
+  // Keep room for declaration rows and the correction message within the result budget.
+  const lineListBudget = BUDGET - header.length - corrected.length - 1_500
+  const problemLines = draft && problems.size ? ` (lines ${problemLineList([...problems], lineListBudget)})` : ''
+  const fix = `Fix the lines marked warning or error${problemLines} and call note_fields again with the corrected text before writing it. ${corrected}`
+  const omitted = `Check a smaller excerpt to see the omitted details with ${corrected}.`
   const lines = [header]
   let used = header.length
   let shown = 0
   let reducedDetails = false
   // Reserve space for the final line, including the path and the continuation example.
-  const continuationText = draft ? '<the same text>' : undefined
-  const contentBudget = BUDGET - 300 - exampleCall(path, Number.MAX_SAFE_INTEGER, CORRECTED_MARKDOWN).length
+  const continuationText = draft ? SAME_TEXT : undefined
+  const continuationBudget = 230 + exampleCall(path, Number.MAX_SAFE_INTEGER, CORRECTED_MARKDOWN).length
+  const finalBudget = totals.warning || totals.error ? fix.length : 165
+  const contentBudget = BUDGET - 72 - Math.max(continuationBudget, finalBudget)
   while (shown < entries.length) {
     const line = entries[shown].declaration.line
     let next = shown
@@ -83,20 +116,20 @@ export function report(path: string, entries: ReportEntry[], draft: boolean, exc
     const last = entries[shown - 1]?.declaration.line ?? first
     const next = entries[shown].declaration.line
     if (next === last) {
-      lines.push(`Showed ${shown} of ${entries.length} declarations. Line ${next} is too dense to resume with from_line. Check a smaller excerpt with ${exampleCall(path, undefined, CORRECTED_MARKDOWN)}.`)
+      lines.push(`Showed ${shown} of ${entries.length} declarations. Line ${next} is too dense to resume with from_line. Check a smaller excerpt with ${corrected}.`)
     } else {
       lines.push(`Showed declarations on lines ${first}–${last} (${shown} of ${entries.length}). For the rest call note_fields with from_line=${next}. ${exampleCall(path, next, continuationText)}.`)
     }
-  } else if (reducedDetails) {
-    lines.push(`Check a smaller excerpt to see the omitted details with ${exampleCall(path, undefined, CORRECTED_MARKDOWN)}.`)
-  } else if (totals.warning || totals.error) {
-    lines.push(`Fix the lines marked warning or error and call note_fields again with the corrected text before writing it. ${exampleCall(path, undefined, CORRECTED_MARKDOWN)}`)
-  } else if (draft && fromLine === 1) {
-    lines.push(entries.some(({ runsOnRender }) => runsOnRender)
-      ? 'The text is valid, but it contains a field that changes notes or runs JavaScript when shown (listed above). Tell the user before inserting it.'
-      : "The text is valid for this note. Insert it with the host's file edit tool; it goes through approval.")
-  } else if (draft) {
-    lines.push(`Check all lines before inserting the draft with ${exampleCall(path, 1, CORRECTED_MARKDOWN)}.`)
+  } else {
+    if (reducedDetails && !draft) {
+      lines.push(omitted)
+    } else if (totals.warning || totals.error) {
+      lines.push(fix)
+    } else if (draft) {
+      lines.push(allEntries.some(({ runsOnRender }) => runsOnRender)
+        ? 'The text is valid, but it contains a field that changes notes or runs JavaScript when shown. Tell the user before inserting it.'
+        : "The text is valid for this note. Insert it with the host's file edit tool; it goes through approval.")
+    }
   }
   return lines.join('\n')
 }

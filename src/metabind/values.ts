@@ -5,9 +5,11 @@ export type FrontmatterPort = (path: string) => unknown
 export const TEMPORARY = 'temporary value, not stored in a note — not shown'
 
 export function propertyPath(target: BindTarget): string {
-  return target.storageProp.path.map(({ type, prop, index }) =>
-    type === 'array' ? `[${index}]` : /^[\p{L}\p{N}_-]+$/u.test(prop) ? prop : `[${JSON.stringify(prop)}]`
-  ).join('.')
+  return target.storageProp.path.map(({ type, prop, index }, position) => {
+    if (type === 'array') return `[${index}]`
+    if (!/^[\p{L}_$][\p{L}\p{N}_$-]*$/u.test(prop)) return `[${JSON.stringify(prop)}]`
+    return position === 0 ? prop : `.${prop}`
+  }).join('')
 }
 
 export function describeTarget(target: BindTarget): string {

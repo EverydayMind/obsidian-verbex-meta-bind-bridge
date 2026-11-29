@@ -41,13 +41,17 @@ export function closestName(name: string, candidates: string[]): string | undefi
 
 export function inputHints(source: string, type: string, args: { name: string }[], hasWarning: boolean, blockOnlyInline: boolean): string[] {
   const hints: string[] = []
-  if (type === 'invalid') {
-    const name = /^INPUT\[\s*([\p{L}_$][\p{L}\p{N}_$-]*)/u.exec(source)?.[1]
-    const candidate = name && closestName(name, INPUT_TYPES)
+  const invalid = type === 'invalid'
+  const name = invalid ? /^INPUT\[\s*([\p{L}_$][\p{L}\p{N}_$-]*)/u.exec(source)?.[1] : type
+  if (invalid && name && !INPUT_TYPES.includes(name)) {
+    const candidate = closestName(name, INPUT_TYPES)
     if (candidate) hints.push(`Did you mean ${candidate}?`)
   }
   const accepted = new Set(args.map(({ name }) => name))
-  if (hasWarning && (type === 'slider' || type === 'progressBar')) {
+  const rangeHint = 'Use minValue(…), maxValue(…), stepSize(…)'
+  if (invalid && (name === 'slider' || name === 'progressBar')) {
+    hints.push(rangeHint)
+  } else if (hasWarning && (name === 'slider' || name === 'progressBar')) {
     // Read argument names at the start of the declaration's argument list or after a comma.
     // Skip values, including quoted strings that can contain commas and parentheses.
     const list = /^INPUT\[\s*[\w$-]+\s*\(/.exec(source)?.[0]
@@ -57,13 +61,13 @@ export function inputHints(source: string, type: string, args: { name: string }[
         if (token === ')') break
         const replacement = RANGE_ARGS.get(name)
         if (replacement && !accepted.has(replacement)) {
-          hints.push('Use minValue(…), maxValue(…), stepSize(…)')
+          hints.push(rangeHint)
           break
         }
       }
     }
   }
-  if (hasWarning && OPTIONS.has(type) && !accepted.has('option')) {
+  if ((hasWarning || invalid) && name && OPTIONS.has(name) && !accepted.has('option')) {
     hints.push('Write each choice as option(value), for example inlineSelect(option(todo), option(done))')
   }
   const inline = blockOnlyInline && INLINE_TYPES.get(type)

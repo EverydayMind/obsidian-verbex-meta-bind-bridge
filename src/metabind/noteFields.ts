@@ -1,7 +1,7 @@
 import { MAX_PATH_CHARS, MAX_TEXT_CHARS } from '../provider/descriptor'
 import { buttonIndex, describeGroup, inspectButton, linkTarget, type ButtonPorts } from './buttons'
 import { parseDeclaration, range, record, requireShape, type BindTarget, type Diagnostic, type MetaBindSettings, type ParsedDeclaration, type ParserPort } from './parse'
-import { CORRECTED_MARKDOWN, exampleCall, report, type ReportEntry } from './report'
+import { CORRECTED_MARKDOWN, SAME_TEXT, exampleCall, report, type ReportEntry } from './report'
 import { scanDeclarations } from './scan'
 import { describeTarget, propertyPath, showValue, similarProperty, storedValue, TEMPORARY, type FrontmatterPort } from './values'
 import { evaluateMath, evaluateText, type ViewPart } from './viewEval'
@@ -34,7 +34,7 @@ export function normalizeNotePath(raw: unknown): string | undefined {
   return /\.md$/i.test(value) ? value : undefined
 }
 
-export function noteFieldsArgs(args: unknown): { path: string; text?: string; fromLine: number } {
+export function noteFieldsArgs(args: unknown): { path: string; text?: string; fromLine?: number } {
   const reject = (message: string, path = EXAMPLE_PATH, draft = false): never => {
     throw new NoteFieldsError('INVALID_ARGUMENT', `${message} Use ${exampleCall(path, undefined, draft ? CORRECTED_MARKDOWN : undefined)}.`)
   }
@@ -46,8 +46,8 @@ export function noteFieldsArgs(args: unknown): { path: string; text?: string; fr
   if (args.text !== undefined && (typeof args.text !== 'string' || args.text.length > MAX_TEXT_CHARS)) {
     return reject('text must be Markdown of at most 20,000 characters.', path, true)
   }
-  const fromLine = args.from_line === undefined ? 1 : args.from_line
-  if (typeof fromLine !== 'number' || !Number.isInteger(fromLine) || fromLine < 1) {
+  const fromLine = args.from_line
+  if (fromLine !== undefined && (typeof fromLine !== 'number' || !Number.isInteger(fromLine) || fromLine < 1)) {
     return reject('from_line must be an integer of 1 or greater.', path, args.text !== undefined)
   }
   return { path, text: args.text, fromLine }
@@ -197,12 +197,14 @@ export function checkCancelled(signal?: AbortSignal): void {
 }
 
 export async function noteFields(ports: NotePorts, parser: ParserPort, settings: MetaBindSettings, args: ReturnType<typeof noteFieldsArgs>, signal?: AbortSignal) {
-  const { path, text, fromLine } = args
+  const { path, text, fromLine = 1 } = args
+  const draft = text !== undefined
   if (!ports.noteExists(path)) {
     const basename = path.slice(path.lastIndexOf('/') + 1, -3).toLowerCase()
     const candidates = [...ports.findNotesByBasename(basename)].sort().slice(0, 5)
     if (candidates.length) {
-      const calls = candidates.map((candidate) => `- ${JSON.stringify(candidate)} → ${exampleCall(candidate)}`)
+      const calls = candidates.map((candidate) =>
+        `- ${JSON.stringify(candidate)} → ${exampleCall(candidate, args.fromLine, draft ? SAME_TEXT : undefined)}`)
       throw new NoteFieldsError('NOT_FOUND', `Note ${JSON.stringify(path)} was not found. Use a matching note path:\n${calls.join('\n')}`, candidates)
     }
     throw new NoteFieldsError('NOT_FOUND', 'Meta Bind checks bind targets against an existing note. Create the note first (it goes through approval), then call note_fields with path and text.')
@@ -216,20 +218,20 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
   const addEvidence = (source: string) => {
     evidence.add(source)
     if (evidence.size > MAX_EVIDENCE_PATHS) {
-      throw new NoteFieldsError('SOURCE_LIMIT', `This result refers to more than 150 notes. Check a smaller Markdown excerpt with ${exampleCall(EXAMPLE_PATH, undefined, CORRECTED_MARKDOWN)}, using the path of the original note.`)
+      throw new NoteFieldsError('SOURCE_LIMIT', `This result refers to more than 150 notes. Check a smaller Markdown excerpt with ${exampleCall(path, undefined, CORRECTED_MARKDOWN)}.`)
     }
   }
   const parsed: ParsedDeclaration[] = []
-  for (const declaration of scanDeclarations(markdown)) {
+  for (const declaration of scanDeclarations(markdown, draft)) {
     checkCancelled(signal)
-    if (declaration.line >= fromLine || declaration.kind === 'button block') {
+    if (draft || declaration.line >= fromLine || declaration.kind === 'button block') {
       parsed.push(parseDeclaration(declaration, path, parser, settings))
     }
   }
   const buttons = buttonIndex(parsed, buttonTemplates)
   const frontmatter = new Map<string, unknown>()
   const context: Inspection = {
-    path, draft: text !== undefined, settings, buttons,
+    path, draft, settings, buttons,
     targets: (source) => {
       if (!frontmatter.has(source)) frontmatter.set(source, ports.frontmatter(source))
       return frontmatter.get(source)
@@ -239,7 +241,7 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
   const entries: ReportEntry[] = []
   for (const declaration of parsed) {
     checkCancelled(signal)
-    if (declaration.line >= fromLine) entries.push(inspect(declaration, context))
+    if (draft || declaration.line >= fromLine) entries.push(inspect(declaration, context))
   }
-  return { text: report(path, entries, text !== undefined, excluded, fromLine), evidencePaths: [...evidence] }
+  return { text: report(path, entries, draft, excluded, fromLine), evidencePaths: [...evidence] }
 }

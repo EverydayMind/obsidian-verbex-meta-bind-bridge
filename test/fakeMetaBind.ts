@@ -9,20 +9,56 @@ export const fence = (language: string, source: string) => ['```' + language, so
 export const errors = (...items: unknown[]) => ({ errorCollection: { errors: items } })
 const diagnostic = (errorLevel: 'ERROR' | 'WARNING', cause: string) =>
   Object.assign(new Error(cause), { errorLevel, effect: 'Failed to parse', cause, positionContext: 'at declaration' })
+const syntaxError = (cause: string) => Object.assign(diagnostic('ERROR', cause), {
+  type: 'MB_PARSINOM', effect: 'Failed to parse. Check that your syntax is correct.',
+})
 
-export function target(source: string, origin = PATH): BindTarget {
-  const [storageType, binding] = source.includes('^') ? source.split('^', 2) : ['frontmatter', source]
-  const [note, prop] = binding.includes('#') ? binding.split('#', 2) : ['', binding]
+function targetSyntax(source: string) {
+  const [, storageType = 'frontmatter', note = '', property] = /^(?:([\p{L}_$][\p{L}\p{N}_$-]*)\^)?(?:([^{}\[\]#^|:?]*)#)?(.*)$/u.exec(source)!
+  const access = /(\.?)([\p{L}_$][\p{L}\p{N}_$-]*)|\[(?:(\d+)|"((?:\\.|[^"\\])*)")\]/uy
+  const path: BindTarget['storageProp']['path'] = []
+  let offset = 0
+  while (offset < property.length) {
+    const match = access.exec(property)
+    if (!match || (match[2] !== undefined && Boolean(match[1]) !== (offset > 0))) break
+    const [, , identifier, index, key] = match
+    path.push(index === undefined
+      ? { type: 'object', prop: identifier ?? key.replace(/\\(['\\])/g, '$1'), index: 0 }
+      : { type: 'array', prop: '', index: Number(index) })
+    offset = access.lastIndex
+  }
+  if (!path.length || offset !== property.length) throw syntaxError('Expected a bind target property path')
+  return { storageType, note, storageProp: { path } }
+}
+
+function resolveTarget({ storageType, note, storageProp }: ReturnType<typeof targetSyntax>, origin: string): BindTarget {
   if (note === 'Missing' || note === '없는 노트') throw diagnostic('ERROR', "Bind target file path '" + note + "' not found.")
   const storagePath = ['scope', 'globalMemory'].includes(storageType) ? '' : note ? `Projects/${note}.md` : origin
-  return { storageType, storagePath, storageProp: { path: prop.split('.').map((part) => /^\[\d+\]$/.test(part)
-    ? { type: 'array', prop: '', index: Number(part.slice(1, -1)) }
-    : { type: 'object', prop: part, index: 0 }) } }
+  return { storageType, storagePath, storageProp }
+}
+
+export function target(source: string, origin = PATH): BindTarget {
+  return resolveTarget(targetSyntax(source), origin)
 }
 
 const arg = (type: string, value: unknown) => ({ value, getConfig() { return { type } } })
 function literal(value: string): unknown {
+  if (value.startsWith("'")) return value.slice(1, -1).replace(/\\(['\\])/g, '$1')
   try { return JSON.parse(value) } catch { return value }
+}
+
+function inputArguments(source: string) {
+  const grammar = /([\p{L}_$][\p{L}\p{N}_$-]*)(?:\(((?:'(?:\\.|[^'\\])*'|[^()'])*)\))?[ \t]*(, *|$)/uy
+  const args: [string, unknown][] = []
+  let offset = 0
+  while (offset < source.length) {
+    const match = grammar.exec(source)
+    if (!match || (match[3] && grammar.lastIndex === source.length)) throw syntaxError('Expected an input field argument')
+    const first = /^(?:'(?:\\.|[^'\\])*'|[^,]+)/.exec(match[2]?.trim() ?? '')?.[0]
+    args.push([match[1], literal(first?.trim() ?? '')])
+    offset = grammar.lastIndex
+  }
+  return args
 }
 
 // Parser return objects mirror the 1.5.1 probe and source. The grammar here is only for the test cases.
@@ -47,19 +83,36 @@ export function fakeMetaBind(parseYaml: (source: string) => unknown = JSON.parse
       parseTemplates: forbidden, setSettings: forbidden, executeButton: forbidden,
       inputFieldParser: {
         fromStringAndValidate(source: string, path: string) {
-          const match = /^INPUT\[([A-Za-z]+)(?:\((.*)\))?(?::(.+))?\]$/.exec(source)
           const container = { arguments: [] as ReturnType<typeof arg>[] }
-          if (!match) return { inputFieldType: 'invalid', argumentContainer: container, ...errors(diagnostic('ERROR', 'Expected INPUT')) }
+          const invalid = (error: unknown) => ({
+            inputFieldType: 'invalid', argumentContainer: container, bindTarget: undefined, ...errors(error),
+          })
+          const match = /^INPUT\[\s*([\p{L}_$][\p{L}\p{N}_$-]*)(?:\((.*)\))?\s*(?::(.+))?\]$/u.exec(source)
+          if (!match) return invalid(syntaxError('Expected INPUT'))
           const [, name, args = '', binding] = match
+          let parsedArgs
+          let parsedTarget
+          try {
+            parsedArgs = inputArguments(args.trim())
+            parsedTarget = binding === undefined ? undefined : targetSyntax(binding.trim())
+          } catch (error) {
+            return invalid(error)
+          }
           const inputFieldType = name === 'toogle' || name === 'dateTim' || name === 'zzzzzz' ? 'invalid' : name
-          const diagnostics: Error[] = []
+          const diagnostics: unknown[] = []
           if (inputFieldType === 'invalid') diagnostics.push(diagnostic('ERROR', 'Unknown field kind'))
-          for (const [, name, value] of args.matchAll(/(?:^|,\s*)([^,()]+)(?:\(([^()]*)\))?/g)) {
+          for (const [name, value] of parsedArgs) {
             if (!['option', 'minValue', 'maxValue', 'stepSize', 'onValue', 'offValue', 'defaultValue', 'optionSource', 'optionQuery'].includes(name)) {
               diagnostics.push(diagnostic('WARNING', `Expected an input field argument type but received '${name}'`))
-            } else container.arguments.push(arg(name, literal(value?.split(',')[0] ?? '')))
+            } else container.arguments.push(arg(name, value))
           }
-          return { inputFieldType, argumentContainer: container, bindTarget: binding && target(binding, path), ...errors(...diagnostics) }
+          let bindTarget
+          try {
+            if (parsedTarget) bindTarget = resolveTarget(parsedTarget, path)
+          } catch (error) {
+            diagnostics.push(error)
+          }
+          return { inputFieldType, argumentContainer: container, bindTarget, ...errors(...diagnostics) }
         },
       },
       viewFieldParser: {
@@ -75,25 +128,40 @@ export function fakeMetaBind(parseYaml: (source: string) => unknown = JSON.parse
         fromStringAndValidate(source: string, path: string) {
           const [, template, type = 'math', writeTo] = view(source)!
           const expression = template.replace(/\\([\[\]])/g, '$1')
-          const parts: (string | BindTarget)[] = []
-          let offset = 0
-          for (const match of expression.matchAll(/\{([^}]+)\}/g)) {
-            parts.push(expression.slice(offset, match.index), target(match[1], path))
-            offset = match.index + match[0].length
+          let parts: (string | BindTarget)[] = []
+          const diagnostics: unknown[] = []
+          try {
+            let offset = 0
+            for (const match of expression.matchAll(/\{([^}]+)\}/g)) {
+              parts.push(expression.slice(offset, match.index), target(match[1], path))
+              offset = match.index + match[0].length
+            }
+            parts.push(expression.slice(offset))
+          } catch (error) {
+            parts = []
+            diagnostics.push(error)
           }
-          parts.push(expression.slice(offset))
+          const markdown = /\brenderMarkdown\b(?:\((true|false)\))?/.exec(type)
           return {
             viewFieldType: type.split('(')[0], templateDeclaration: parts,
-            argumentContainer: { arguments: type.includes('renderMarkdown') ? [arg('renderMarkdown', true)] : [] },
-            writeToBindTarget: writeTo === undefined ? undefined : target(writeTo, path), ...errors(),
+            argumentContainer: { arguments: markdown ? [arg('renderMarkdown', markdown[1] !== 'false')] : [] },
+            writeToBindTarget: writeTo === undefined ? undefined : target(writeTo, path), ...errors(...diagnostics),
           }
         },
       },
       jsViewFieldParser: {
         fromStringAndValidate(source: string, path: string) {
-          return {
-            bindTargetMappings: [{ name: 'extern', bindTarget: target('Beta#progress', path) }],
-            code: source, hidden: false, writeToBindTarget: target('total', path), ...errors(),
+          try {
+            const declaration = /^((?:\{[^}]+\}(?: and children)? as [\p{L}_$][\p{L}\p{N}_$-]*\s+)*)(?:save to \{([^}]+)\}\s*)?(?:(hidden)\s*)?---([\s\S]*)$/u.exec(source)
+            if (!declaration) throw syntaxError('Expected a JS view declaration')
+            const [, mappings, writeTo, hidden, code] = declaration
+            return {
+              bindTargetMappings: [...mappings.matchAll(/\{([^}]+)\}(?: and children)? as (\S+)/g)].map(([, binding, name]) =>
+                ({ name, bindTarget: target(binding, path) })),
+              code, hidden: hidden !== undefined, writeToBindTarget: writeTo === undefined ? undefined : target(writeTo, path), ...errors(),
+            }
+          } catch (error) {
+            return { bindTargetMappings: [], code: '', hidden: false, writeToBindTarget: undefined, ...errors(error) }
           }
         },
       },

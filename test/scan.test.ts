@@ -29,13 +29,13 @@ describe('scanDeclarations', () => {
       fence('text', inline('example INPUT[text:skip]')), inline('INPUT[text:status]'),
     ].join('\n')
     expect(scanDeclarations(text).map(({ line, kind, problem }) => [line, kind, Boolean(problem)])).toEqual([
-      [1, 'INPUT', true], [3, 'VIEW', true], [8, 'INPUT', false],
+      [1, 'INPUT', true], [3, 'BUTTON', true], [8, 'INPUT', false],
     ])
   })
 
   it.each(['---', '...'])('reports one misplaced field per frontmatter line before %s', (closer) => {
     const text = [
-      '---', 'status: input[inlineSelect(option(진행)):status]', 'example: ' + inline('BUTTON[go] VIEW[{status}]'),
+      '---', 'status: INPUT[inlineSelect(option(진행)):status]', 'example: ' + inline('BUTTON[go] VIEW[{status}]'),
       'label: NOTINPUT[text:skip]', closer, inline('INPUT[text:status]'),
     ].join('\n')
     expect(scanDeclarations(text).map(({ line, kind, problem }) => [line, kind, Boolean(problem)])).toEqual([
@@ -66,6 +66,33 @@ describe('scanDeclarations', () => {
     ].join('\n')
     expect(scanDeclarations(note).map(({ line, kind, inline }) => [line, kind, inline])).toEqual([
       [6, 'INPUT', false], [12, 'INPUT', true],
+    ])
+  })
+
+  it('uses four-column tab stops for nested list markers, fences and indented code', () => {
+    const note = [
+      ' \t' + inline('INPUT[text:skip]'),
+      '- 상위', ' \t- 상태: ' + inline('INPUT[toggle:done]'),
+      '\t\t```meta-bind', '\t\tINPUT[text:status]', '\t\t```',
+      '\t\t~~~text', '\t\t' + inline('INPUT[text:skip]'), '\t\t~~~',
+      '', '\t\t  ' + inline('INPUT[text:skip]'),
+      '-\t' + inline('INPUT[text:next]'),
+    ].join('\n')
+    expect(scanDeclarations(note).map(({ line, source, problem }) => [line, source, problem])).toEqual([
+      [3, 'INPUT[toggle:done]', undefined], [4, 'INPUT[text:status]', undefined], [12, 'INPUT[text:next]', undefined],
+    ])
+  })
+
+  it('reports mixed-case prefixes only at the beginning of inline code spans', () => {
+    const note = [
+      '---', 'label: View[0] and ' + inline('input[0]'), '---',
+      'Ordinary input[0] and view[1]', inline('user.input[0]') + ' ' + inline('prefix View[0]'),
+      inline('input[toggle:done]'), inline('View[{status}]'), 'BUTTON[go]',
+    ].join('\n')
+    expect(scanDeclarations(note).map(({ line, kind, problem }) => [line, kind, problem])).toEqual([
+      [6, 'INPUT', 'Use the uppercase prefix INPUT[.'],
+      [7, 'VIEW', 'Use the uppercase prefix VIEW[.'],
+      [8, 'BUTTON', 'Wrap the entire declaration in backticks so Meta Bind renders it.'],
     ])
   })
 })

@@ -1,22 +1,24 @@
 export type Kind = 'INPUT' | 'VIEW' | 'BUTTON' | 'button block' | 'JS view' | 'embed' | 'meta-bind' | 'unknown'
 export type Declaration = { line: number; kind: Kind; source: string; inline: boolean; problem?: string }
 
-const FIELD_PREFIX = /\b(INPUT|VIEW|BUTTON)\[/i
-const BARE = new RegExp(FIELD_PREFIX, 'gi')
+const FIELD_PREFIX = /\b(INPUT|VIEW|BUTTON)\[/
+const INLINE_FIELD_START = /^(INPUT|VIEW|BUTTON)\[/i
+const BARE = new RegExp(FIELD_PREFIX, 'g')
 const BLOCKS: ReadonlyMap<string, Kind> = new Map([
   ['meta-bind', 'meta-bind'], ['meta-bind-button', 'button block'],
   ['meta-bind-js-view', 'JS view'], ['meta-bind-embed', 'embed'],
 ])
 
 function field(source: string, line: number, inline: boolean): Declaration | undefined {
-  const match = FIELD_PREFIX.exec(source)
+  const first = (inline ? INLINE_FIELD_START : FIELD_PREFIX).exec(source)
+  const prefix = first?.index === 0 ? first[1] : undefined
+  const match = !prefix && inline ? FIELD_PREFIX.exec(source) : undefined
   if (inline && match && match.index > 0) {
     return {
       line, source, kind: match[1].toUpperCase() as Kind, inline,
       problem: 'Meta Bind renders an inline field only when the whole code span is the declaration (it must start with INPUT[, VIEW[ or BUTTON[ and end with ]). Remove the other text from the backticks; for a block field use a fenced code block: ```meta-bind on its own line, the declaration, then ```.',
     }
   }
-  const prefix = match?.index === 0 ? match[1] : undefined
   if (!prefix) {
     if (!inline && !source) return undefined
     if (inline && !/^[A-Z][A-Z0-9_-]*\[/.test(source)) return undefined
@@ -87,27 +89,56 @@ function scanInline(lines: string[], firstLine: number, declarations: Declaratio
 }
 
 const FENCE = /^( {0,3})(`{3,}|~{3,})(.*)$/
-const QUOTE = /^ {0,3}>[ \t]?/
-const LIST_ITEM = /^ {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]{1,4}(?=\S)/
+const QUOTE = /^ {0,3}>/
+const LIST_ITEM = /^( {0,3})([-+*]|\d{1,9}[.)])(?=[ \t])/
+const PROPERTY_LINE = /^(?![ \t]*(?:[-+*]|\d{1,9}[.)])[ \t])[ \t]*(?:"(?:\\.|[^"\\])+"|'(?:''|[^'])+'|[^\s:#[\]{}>|][^:]*):(?:[ \t]|$)/
 
-function stripQuote(line: string, limit = Infinity): { depth: number; content: string } {
-  let depth = 0
-  while (depth < limit) {
-    const prefix = QUOTE.exec(line)?.[0]
-    if (!prefix) break
-    line = line.slice(prefix.length)
-    depth++
+function indentation(line: string, start: number, stop = Infinity): { width: number; length: number } {
+  let column = start
+  let length = 0
+  while (column < start + stop) {
+    const char = line[length]
+    if (char !== ' ' && char !== '\t') break
+    column += char === ' ' ? 1 : 4 - column % 4
+    length++
   }
-  return { depth, content: line }
+  return { width: column - start, length }
 }
 
-export function scanDeclarations(markdown: string): Declaration[] {
+function stripIndent(line: string, column: number, width: number): string {
+  const indent = indentation(line, column, width)
+  return ' '.repeat(Math.max(0, indent.width - width)) + line.slice(indent.length)
+}
+
+function expandIndent(line: string, column: number): string {
+  const { width, length } = indentation(line, column)
+  return ' '.repeat(width) + line.slice(length)
+}
+
+function stripQuote(line: string, limit = Infinity): { depth: number; content: string; column: number } {
+  let depth = 0
+  let column = 0
+  while (depth < limit) {
+    const prefix = QUOTE.exec(expandIndent(line, column))?.[0]
+    if (!prefix) break
+    line = stripIndent(line, column, prefix.length - 1).slice(1)
+    column += prefix.length
+    if (line.startsWith(' ') || line.startsWith('\t')) {
+      line = stripIndent(line, column, 1)
+      column++
+    }
+    depth++
+  }
+  return { depth, content: line, column }
+}
+
+export function scanDeclarations(markdown: string, draft = false): Declaration[] {
   const lines = markdown.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/)
   const declarations: Declaration[] = []
   let index = 0
   if (/^---[ \t]*$/.test(lines[0])) {
     const end = lines.findIndex((line, number) => number > 0 && /^(?:---|\.\.\.)[ \t]*$/.test(line))
-    if (end >= 0) {
+    if (end >= 0 && (!draft || (end > 1 && lines.slice(1, end).every((line) => PROPERTY_LINE.test(line))))) {
       for (let number = 1; number < end; number++) {
         const source = lines[number]
         const match = FIELD_PREFIX.exec(source)
@@ -135,41 +166,50 @@ export function scanDeclarations(markdown: string): Declaration[] {
       quoteDepth = quoted.depth
       listIndents.length = 0
     }
-    const leadingSpaces = quoted.content.match(/^ */)![0].length
+    const leadingColumns = indentation(quoted.content, quoted.column).width
     if (quoted.content.trim()) {
-      while ((listIndents.at(-1) ?? 0) > leadingSpaces) {
+      while ((listIndents.at(-1) ?? 0) > leadingColumns) {
         flush()
         listIndents.pop()
       }
     }
     let containerIndent = listIndents.at(-1) ?? 0
-    let line = quoted.content.slice(containerIndent)
-    const item = LIST_ITEM.exec(line)
+    let column = quoted.column + containerIndent
+    let line = stripIndent(quoted.content, quoted.column, containerIndent)
+    const item = LIST_ITEM.exec(expandIndent(line, column))
     if (item) {
-      flush()
-      containerIndent += item[0].length
-      listIndents.push(containerIndent)
-      line = line.slice(item[0].length)
+      const [prefix, indent, marker] = item
+      const afterMarker = stripIndent(line, column, indent.length).slice(marker.length)
+      if (afterMarker.trim()) {
+        flush()
+        // CommonMark treats padding beyond four columns as one column plus indented content.
+        const padding = indentation(afterMarker, column + prefix.length).width
+        const width = padding > 4 ? 1 : padding
+        containerIndent += prefix.length + width
+        listIndents.push(containerIndent)
+        line = stripIndent(afterMarker, column + prefix.length, width)
+        column = quoted.column + containerIndent
+      }
     }
-    const opening = FENCE.exec(line)
+    const opening = FENCE.exec(expandIndent(line, column))
     if (opening && (opening[2][0] === '~' || !opening[3].includes('`'))) {
       flush()
       const [, indent, marker, info] = opening
       const kind = BLOCKS.get(info.trim().split(/\s/, 1)[0])
       const openingLine = ++index
       const body: string[] = []
-      const removeIndent = new RegExp(`^ {0,${indent.length}}`)
       while (index < lines.length) {
         const continuation = stripQuote(lines[index], quoteDepth)
         if (continuation.depth !== quoteDepth ||
-          (continuation.content.trim() && continuation.content.match(/^ */)![0].length < containerIndent)) break
-        const content = continuation.content.slice(containerIndent)
-        const next = FENCE.exec(content)
+          (continuation.content.trim() && indentation(continuation.content, continuation.column).width < containerIndent)) break
+        const content = stripIndent(continuation.content, continuation.column, containerIndent)
+        const contentColumn = continuation.column + containerIndent
+        const next = FENCE.exec(expandIndent(content, contentColumn))
         if (next && next[2][0] === marker[0] && next[2].length >= marker.length && /^[ \t]*$/.test(next[3])) {
           index++
           break
         }
-        if (kind) body.push(content.replace(removeIndent, ''))
+        if (kind) body.push(stripIndent(content, contentColumn, indent.length))
         index++
       }
       if (kind) {
@@ -179,7 +219,7 @@ export function scanDeclarations(markdown: string): Declaration[] {
         } else {
           const declaration = field(source, openingLine, false)
           if (declaration) {
-            if ((source.match(/^[ \t]*(?:INPUT|VIEW|BUTTON)\[/gim)?.length ?? 0) > 1 ||
+            if ((source.match(/^[ \t]*(?:INPUT|VIEW|BUTTON)\[/gm)?.length ?? 0) > 1 ||
               /\]\s+(?:INPUT|VIEW|BUTTON)\[/.test(source)) {
               declaration.problem = 'A meta-bind block accepts one declaration; put each declaration in its own block.'
             }
@@ -189,12 +229,12 @@ export function scanDeclarations(markdown: string): Declaration[] {
       }
       continue
     }
-    if (!line.trim() || (!paragraph.length && /^(?: {4}|\t)/.test(line))) {
+    if (!line.trim() || (!paragraph.length && indentation(line, column).width >= 4)) {
       flush()
       index++
       continue
     }
-    const heading = /^ {0,3}#{1,6}(?:\s|$)/.test(line)
+    const heading = /^ {0,3}#{1,6}(?:\s|$)/.test(expandIndent(line, column))
     if (heading) flush()
     paragraph.push(line)
     index++

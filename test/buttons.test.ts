@@ -95,9 +95,9 @@ describe('button inspection', () => {
     expect(page).toContain('"shared" → Meta Bind settings buttonTemplates')
     expect(page).toContain('"local" → button block on L7 in this text.')
     expect(page).toContain('"absent": Meta Bind shows \'Button ID not Found\'')
-    expect(page).toContain('1 ok, 0 warnings, 1 errors.')
+    expect(page).toContain('5 Meta Bind declarations (whole text) — 2 ok, 1 warnings, 2 errors.')
     expect(page).toContain('L10 error BUTTON')
-    expect(page).toContain('Fix the lines marked warning or error')
+    expect(page).toContain('Fix the lines marked warning or error (lines 1, 7, 10)')
     expect(page).not.toContain('label')
     const note = (await provider.callTool('note_fields', { path: PATH })).content[0].text
     expect(note).toContain('"local" → button block on L7 in this note.')

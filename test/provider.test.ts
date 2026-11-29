@@ -1,13 +1,17 @@
 import { createHash } from 'node:crypto'
+import { TFile, type App, type PluginManifest } from 'obsidian'
 import { describe, expect, it, vi } from 'vitest'
+import VerbexMetaBindBridge from '../src/main'
 import { buildTools } from '../src/provider/descriptor'
 import { hostSupport, metaBindStatus, verbexNeedsUpdate } from '../src/provider/hostSupport'
 import {
-  HOST_ADVERTISEMENT, META_BIND_PLUGIN_ID, META_CODE_BLOCK_LANGUAGES, META_ERROR, META_EVIDENCE_PATHS, type JsonObject,
+  AGENT_CAPABILITY_PROVIDER, HOST_ADVERTISEMENT, META_BIND_PLUGIN_ID, META_CODE_BLOCK_LANGUAGES, META_ERROR, META_EVIDENCE_PATHS, type JsonObject,
 } from '../src/provider/protocol'
 import { REQUIRED_API } from '../src/provider/capabilities'
 import { createBridgeRuntime } from '../src/provider/provider'
 import { errors, fakeMetaBind, fence, inline, OTHER, PATH, ports } from './fakeMetaBind'
+
+vi.mock('obsidian', async (importOriginal) => ({ ...await importOriginal<typeof import('obsidian')>(), parseYaml: JSON.parse }))
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const run = (text: string, options = ports(), path = PATH) =>
@@ -148,7 +152,7 @@ describe('note_fields', () => {
       paths.filter((path) => path.split('/').at(-1)?.toLowerCase() === name + '.md'))
     const readNote = vi.fn(async () => '')
     const { provider } = createBridgeRuntime(ports({ findNotesByBasename, readNote }), '0.1.0')
-    const result = await provider.callTool('note_fields', { path: 'Old/AlPhA.MD', text: 'draft' })
+    const result = await provider.callTool('note_fields', { path: 'Old/AlPhA.MD', text: 'draft', from_line: 3 })
     const candidates = ['A/ALPHA.md', 'B/alpha.MD', 'C/Alpha.md', 'D/alpha.md', 'E/Alpha.md']
     expect(findNotesByBasename).toHaveBeenCalledExactlyOnceWith('alpha')
     expect(readNote).not.toHaveBeenCalled()
@@ -158,25 +162,29 @@ describe('note_fields', () => {
       [META_EVIDENCE_PATHS]: candidates,
     })
     expect(result.content[0].text.split('\n').slice(1)).toEqual(candidates.map((path) =>
-      '- ' + JSON.stringify(path) + ' → note_fields(' + JSON.stringify({ path }) + ')'))
+      '- ' + JSON.stringify(path) + ' → note_fields(' + JSON.stringify({ path, text: '<the same text>', from_line: 3 }) + ')'))
+    const note = await provider.callTool('note_fields', { path: 'Old/AlPhA.MD', from_line: 1 })
+    expect(note.content[0].text).toContain('note_fields({"path":"A/ALPHA.md","from_line":1})')
   })
 
   it('reports stored values, input constraints, nesting, temporary values, and misspellings', async () => {
     const result = await run([
       inline('INPUT[slider(minValue(0), maxValue(100), stepSize(5)):progress]'),
       inline('INPUT[inlineSelect(option(1), option(2), defaultValue(1)):progress]'),
-      inline('INPUT[toggle:done]'), inline('INPUT[text:rows.[0].status]'),
+      inline('INPUT[toggle:done]'), inline('INPUT[text:rows[0].status]'),
+      inline('INPUT[text:rows["a.b"].status]'), inline('INPUT[text:["1"].$key]'),
       inline('VIEW[round({spent} / {budget} * 100)][math]') + '%',
       inline('VIEW[{Beta#progress}][math]'), inline('VIEW[{budjet}][math]'),
       inline('INPUT[text:memory^demo]'), inline('INPUT[suggester(optionSource(projects)):progress]'),
     ].join('\n'))
     expect(result.isError).toBeUndefined()
     expect(result._meta?.[META_EVIDENCE_PATHS]).toEqual([PATH, OTHER])
-    expect(result.content[0].text).toContain('6 ok, 3 warnings, 0 errors.')
+    expect(result.content[0].text).toContain('8 ok, 3 warnings, 0 errors.')
     for (const expected of [
       'shown clamped to 100', 'Allowed options: 1, 2', 'defaultValue 1 (display only)',
       'Meta Bind shows no option selected', 'onValue true, offValue false',
-      'rows.[0].status in Projects/Alpha.md — stored value: "done"', 'Display: 64', 'Display: 60',
+      'rows[0].status in Projects/Alpha.md — stored value: "done"', 'rows["a.b"].status in Projects/Alpha.md',
+      '["1"].$key in Projects/Alpha.md', 'Display: 64', 'Display: 60',
       '{budjet} has no value in Projects/Alpha.md (similar property there: budget)',
       'not computed:', 'temporary value, not stored in a note — not shown', 'Options come from "projects"; not listed',
     ]) expect(result.content[0].text).toContain(expected)
@@ -241,6 +249,29 @@ describe('note_fields', () => {
     expect(lines[11]).toContain('or use inlineSelect inline')
     expect(lines[12]).toContain('or use inlineList inline')
     expect(lines[13]).toContain('or use inlineListSuggester inline')
+  })
+
+  it.each([
+    ["INPUT[inlineSelect('계획', '진행'):status]", 'Write each choice as option(value)'],
+    ['INPUT[slider(0, 100):progress]', 'Use minValue(…), maxValue(…), stepSize(…)'],
+    ['INPUT[progressBar(0, 100):progress]', 'Use minValue(…), maxValue(…), stepSize(…)'],
+    ['INPUT[toggle:a:b]', undefined],
+  ])('offers argument repairs for syntax errors in %s without suggesting the same kind', async (source, hint) => {
+    const body = (await run(inline(source))).content[0].text
+    expect(body).toContain('L1 error INPUT')
+    expect(body).toContain('Input type: invalid.')
+    expect(body).not.toContain('Did you mean')
+    if (hint) expect(body).toContain(hint)
+  })
+
+  it('distinguishes thematic breaks in a draft from property lines at the top of a note', async () => {
+    const markdown = ['---', '- 상태: ' + inline('INPUT[toggle:done]'), fence('meta-bind', 'INPUT[text:label]'), '---'].join('\n')
+    const { provider } = createBridgeRuntime(ports({ readNote: async () => markdown }), '0.1.0')
+    const draft = (await provider.callTool('note_fields', { path: PATH, text: markdown })).content[0].text
+    expect(draft.match(/^L\d+ ok INPUT/gm)).toEqual(['L2 ok INPUT', 'L3 ok INPUT'])
+    expect(draft).toContain('The text is valid for this note.')
+    const note = (await provider.callTool('note_fields', { path: PATH })).content[0].text
+    expect(note.match(/^L\d+ error INPUT/gm)).toEqual(['L2 error INPUT', 'L4 error INPUT'])
   })
 
   it('keeps a missing VIEW write target local and inspects the remaining declarations', async () => {
@@ -320,11 +351,75 @@ describe('note_fields', () => {
     expect((await run('', opts, 'Templates/Example.md')).content[0].text).not.toContain('excluded folders setting')
   })
 
+  it('rejects an embed with only a heading and resolves literal percent-encoded note names', async () => {
+    const plugin = fakeMetaBind()
+    const file = Object.assign(new TFile(), { extension: 'md', path: PATH })
+    const verbex = { [HOST_ADVERTISEMENT]: { protocol: 'agentinterop', contracts: ['host-capabilities-v1'] } }
+    const getFirstLinkpathDest = vi.fn((name: string) => name === 'Note%201' ? { path: 'Projects/Note%201.md' } : undefined)
+    const app = {
+      vault: { getAbstractFileByPath: () => file },
+      metadataCache: { getFirstLinkpathDest },
+      plugins: { plugins: { verbex, [META_BIND_PLUGIN_ID]: plugin }, enabledPlugins: new Set([META_BIND_PLUGIN_ID]) },
+      workspace: { on: vi.fn(), onLayoutReady: vi.fn() },
+    } as unknown as App
+    const manifest = { version: '0.1.0' } as PluginManifest
+    const bridge = Object.assign(new VerbexMetaBindBridge(app, manifest), {
+      app, manifest, addSettingTab: vi.fn(), registerEvent: vi.fn(),
+    })
+    await bridge.onload()
+    const provider: ReturnType<typeof createBridgeRuntime>['provider'] =
+      Object.getOwnPropertyDescriptor(bridge, AGENT_CAPABILITY_PROVIDER)?.value
+    const text = [fence('meta-bind-embed', '[[#제목]]'), fence('meta-bind-embed', '[[Note%201#제목]]')].join('\n')
+    const result = await provider.callTool('note_fields', { path: PATH, text })
+    expect(getFirstLinkpathDest).toHaveBeenCalledExactlyOnceWith('Note%201', PATH)
+    expect(result.content[0].text).toContain('L1 error embed')
+    expect(result.content[0].text).toContain('Embed target #제목 was not found.')
+    expect(result.content[0].text).toContain('L4 ok embed')
+    expect(result._meta?.[META_EVIDENCE_PATHS]).toEqual([PATH, 'Projects/Note%201.md'])
+    expect(plugin.forbidden).not.toHaveBeenCalled()
+  })
+
+  it('keeps missing INPUT and VIEW reference notes in parser diagnostics', async () => {
+    const plugin = fakeMetaBind()
+    const source = [inline('INPUT[text:Missing#value]'), inline('VIEW[{없는 노트#value}][text]'), inline('INPUT[toggle:done]')].join('\n')
+    const result = await run(source, ports({}, plugin))
+    expect(result.isError).toBeUndefined()
+    expect(result.content[0].text.match(/^L\d+ \w+ \w+/gm)).toEqual(['L1 error INPUT', 'L2 error VIEW', 'L3 ok INPUT'])
+    expect(result.content[0].text).toContain("Bind target file path 'Missing' not found.")
+    expect(result.content[0].text).toContain("Bind target file path '없는 노트' not found.")
+    expect(result._meta?.[META_EVIDENCE_PATHS]).toEqual([PATH])
+  })
+
+  it('mirrors the probe syntax error, property access and source-driven JS view parser results', () => {
+    const { inputFieldParser, jsViewFieldParser } = fakeMetaBind().api.mb
+    for (const source of ['INPUT[date:due', 'INPUT[text:rows.[0].status]', 'INPUT[slider(0, 100):progress]']) {
+      expect(inputFieldParser.fromStringAndValidate(source, PATH)).toMatchObject({
+        inputFieldType: 'invalid', errorCollection: { errors: [{ errorLevel: 'ERROR', type: 'MB_PARSINOM' }] },
+      })
+    }
+    expect(inputFieldParser.fromStringAndValidate('INPUT[text:rows["k"]]', PATH).bindTarget?.storageProp.path)
+      .toEqual([{ type: 'object', prop: 'rows', index: 0 }, { type: 'object', prop: 'k', index: 0 }])
+    const js = jsViewFieldParser.fromStringAndValidate('{done} as flag\n{Beta#progress} as count\nsave to {sum}\nhidden\n---\nreturn count', PATH)
+    expect(js).toMatchObject({
+      bindTargetMappings: [
+        { name: 'flag', bindTarget: { storagePath: PATH, storageProp: { path: [{ prop: 'done' }] } } },
+        { name: 'count', bindTarget: { storagePath: OTHER, storageProp: { path: [{ prop: 'progress' }] } } },
+      ],
+      writeToBindTarget: { storagePath: PATH, storageProp: { path: [{ prop: 'sum' }] } },
+      hidden: true, code: '\nreturn count', errorCollection: { errors: [] },
+    })
+    expect(jsViewFieldParser.fromStringAndValidate('---\nreturn 0', PATH)).toEqual({
+      bindTargetMappings: [], writeToBindTarget: undefined, hidden: false, code: '\nreturn 0', ...errors(),
+    })
+  })
+
   it('refuses over 150 distinct evidence paths without returning note content', async () => {
     const make = (count: number) => Array.from({ length: count }, (_, i) => inline(`VIEW[{Source ${i}#key}]`)).join('\n')
     expect((await run(make(149)))._meta?.[META_EVIDENCE_PATHS]).toHaveLength(150)
-    const limit = await run(make(150))
+    const path = 'Other/Actual.md'
+    const limit = await run(make(150), ports({ noteExists: () => true }), path)
     expect(limit._meta).toEqual({ [META_ERROR]: { code: 'SOURCE_LIMIT', retryable: false } })
+    expect(limit.content[0].text).toContain('note_fields(' + JSON.stringify({ path, text: '<corrected Markdown>' }) + ')')
     expect(limit.content[0].text).not.toContain('Source 1')
   })
 
@@ -338,8 +433,49 @@ describe('note_fields', () => {
     const line = Number(match[3])
     expect(line).toBe(Number(match[1]) + 1)
     expect(first).toContain('note_fields(' + JSON.stringify({ path: PATH, text: '<the same text>', from_line: line }) + ')')
-    const second = (await provider.callTool('note_fields', { path: PATH, text, from_line: line })).content[0].text
-    expect(second.split('\n')[1]).toMatch(new RegExp(`^L${line} ok INPUT`))
+    const seen = [...first.matchAll(/^L(\d+) ok INPUT/gm)].map((match) => Number(match[1]))
+    let nextLine = line
+    let page = first
+    for (let count = 1; nextLine && count < 90; count++) {
+      page = (await provider.callTool('note_fields', { path: PATH, text, from_line: nextLine })).content[0].text
+      expect(page.split('\n')[1]).toMatch(new RegExp(`^L${nextLine} ok INPUT`))
+      expect(page.split('\n')[0]).toBe(first.split('\n')[0])
+      expect(page.length).toBeLessThanOrEqual(10_000)
+      seen.push(...[...page.matchAll(/^L(\d+) ok INPUT/gm)].map((match) => Number(match[1])))
+      nextLine = Number(/from_line=(\d+)/.exec(page)?.[1] ?? 0)
+      if (nextLine) expect(page).not.toContain('The text is valid')
+    }
+    expect(seen).toEqual(Array.from({ length: 90 }, (_, index) => index + 1))
+    expect(page).toContain('90 Meta Bind declarations (whole text)')
+    expect(page).toContain('The text is valid for this note.')
+    expect(page).not.toContain('from_line=')
+  })
+
+  it('includes previous warnings and errors in the verdict on a later draft page', async () => {
+    const declarations = [inline('VIEW[{missing}][text]'), inline('input[toggle:done]')]
+    const text = [...declarations, ...Array.from({ length: 88 }, () => inline('INPUT[text:status]'))].join('\n')
+    const { provider } = createBridgeRuntime(ports({ frontmatter: () => ({ status: 'example '.repeat(12) }) }), '0.1.0')
+    const first = (await provider.callTool('note_fields', { path: PATH, text })).content[0].text
+    expect(first).not.toContain('Fix the lines')
+    const fromLine = Number(/from_line=(\d+)/.exec(first)![1])
+    const last = (await provider.callTool('note_fields', { path: PATH, text, from_line: fromLine })).content[0].text
+    expect(last).toContain('90 Meta Bind declarations (whole text) — 88 ok, 1 warnings, 1 errors.')
+    expect(last).toContain('Fix the lines marked warning or error (lines 1, 2)')
+    expect(last).not.toMatch(/^L[12] /m)
+    expect(last).not.toContain('The text is valid')
+    const pastEnd = (await provider.callTool('note_fields', { path: PATH, text, from_line: 100 })).content[0].text
+    expect(pastEnd).toContain('Fix the lines marked warning or error (lines 1, 2)')
+  })
+
+  it.each([
+    inline('VIEW[{spent}][math:total]'),
+    fence('meta-bind-js-view', '---\nreturn 1'),
+  ])('carries an earlier write or JavaScript declaration into the last draft verdict', async (first) => {
+    const text = first + '\n' + inline('INPUT[toggle:done]')
+    const { provider } = createBridgeRuntime(ports(), '0.1.0')
+    const body = (await provider.callTool('note_fields', { path: PATH, text, from_line: text.split('\n').length })).content[0].text
+    expect(body).not.toMatch(/^L1 /m)
+    expect(body).toContain('The text is valid, but it contains a field that changes notes or runs JavaScript when shown.')
   })
 
   it('keeps same-line declarations on one page and gives a smaller-excerpt call for overlong lines', async () => {
@@ -352,11 +488,32 @@ describe('note_fields', () => {
     expect(result).not.toContain('The text is valid')
   })
 
+  it('finishes a draft when all declaration headings fit but their details exceed the budget', async () => {
+    const declaration = inline('INPUT[text:status]')
+    const text = Array.from({ length: 100 }, () => declaration).join(' ')
+    const result = (await run(text, ports({ frontmatter: () => ({ status: 'example '.repeat(25) }) }))).content[0].text
+    expect(result.length).toBeLessThanOrEqual(10_000)
+    expect(result.match(/^L1 ok INPUT/gm)).toHaveLength(100)
+    expect(result).toContain('Details omitted for this line')
+    expect(result.split('\n').at(-1)).toContain('The text is valid for this note.')
+  })
+
+  it('compacts consecutive problem lines when the full list exceeds the budget', async () => {
+    const text = Array.from({ length: 3_000 }, () => 'VIEW[').join('\n')
+    const { provider } = createBridgeRuntime(ports(), '0.1.0')
+    const body = (await provider.callTool('note_fields', { path: PATH, text, from_line: 3_001 })).content[0].text
+    expect(body.length).toBeLessThanOrEqual(10_000)
+    expect(body).toContain('Fix the lines marked warning or error (lines 1–3000)')
+  })
+
   it('keeps text display whitespace and reports Markdown as source', async () => {
     const result = (await run(inline('VIEW[{label}  /  {empty}][text(renderMarkdown)]'),
       ports({ frontmatter: () => ({ label: '[[Beta]]', empty: null }) }))).content[0].text
     expect(result).toContain('Display: [[Beta]]  /  null')
     expect(result).toContain('Meta Bind renders this as Markdown.')
+    const plain = (await run(inline('VIEW[**plain**][text(renderMarkdown(false))]'))).content[0].text
+    expect(plain).toContain('Display: **plain**')
+    expect(plain).not.toContain('Meta Bind renders this as Markdown.')
   })
 
   it.each([

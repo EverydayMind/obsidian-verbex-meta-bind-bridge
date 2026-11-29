@@ -49,14 +49,7 @@ export default class VerbexMetaBindBridge extends Plugin {
       parseYaml,
       resolveLink: (link, source) => {
         const name = link.split('#', 1)[0]
-        if (!name) return source
-        let decoded = name
-        try {
-          decoded = decodeURIComponent(name)
-        } catch {
-          // A literal percent sign is valid in a note name.
-        }
-        return app.metadataCache.getFirstLinkpathDest(decoded, source)?.path
+        return name ? app.metadataCache.getFirstLinkpathDest(name, source)?.path : undefined
       },
     }, this.manifest.version)
     Object.defineProperty(this, AGENT_CAPABILITY_PROVIDER, {
