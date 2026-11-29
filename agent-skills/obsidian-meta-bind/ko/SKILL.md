@@ -1,7 +1,7 @@
 ---
 name: Obsidian Meta Bind 가이드
 description: Verbex Meta Bind Bridge로 Meta Bind 입력 필드·보기 필드·버튼을 쓰고 검사하며, 필드가 보여 주는 값을 읽거나 바꾸도록 돕습니다.
-trigger_keywords: [meta bind, metabind, meta-bind, 메타 바인드, 메타바인드, 입력 필드, 보기 필드, input field, view field, "INPUT[", "VIEW[", "BUTTON[", meta-bind-button, 슬라이더, 선택 상자, 토글]
+trigger_keywords: [meta bind, metabind, meta-bind, 메타 바인드, 메타바인드, 입력 필드, 보기 필드, input field, view field, "INPUT[", "VIEW[", "BUTTON[", meta-bind-button, 슬라이더, 선택 상자, 토글, 버튼, button, buttons]
 applies_to: [markdown]
 preferred-tools:
   - plg__verbex-meta-bind-bridge__note_fields

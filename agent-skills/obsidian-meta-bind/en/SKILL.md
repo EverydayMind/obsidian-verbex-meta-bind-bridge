@@ -1,7 +1,7 @@
 ---
 name: Obsidian Meta Bind Guide
 description: Helps write and check Meta Bind input fields, view fields and buttons, and read or change the values they show, through Verbex Meta Bind Bridge.
-trigger_keywords: [meta bind, metabind, meta-bind, input field, view field, "INPUT[", "VIEW[", "BUTTON[", meta-bind-button, slider, toggle, dropdown]
+trigger_keywords: [meta bind, metabind, meta-bind, input field, view field, "INPUT[", "VIEW[", "BUTTON[", meta-bind-button, slider, toggle, dropdown, button, buttons]
 applies_to: [markdown]
 preferred-tools:
   - plg__verbex-meta-bind-bridge__note_fields
