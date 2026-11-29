@@ -1,15 +1,22 @@
 export type Kind = 'INPUT' | 'VIEW' | 'BUTTON' | 'button block' | 'JS view' | 'embed' | 'meta-bind' | 'unknown'
 export type Declaration = { line: number; kind: Kind; source: string; inline: boolean; problem?: string }
 
-const PREFIX = /^(INPUT|VIEW|BUTTON)\[/i
-const BARE = /\b(?:INPUT|VIEW|BUTTON)\[/gi
+const FIELD_PREFIX = /\b(INPUT|VIEW|BUTTON)\[/i
+const BARE = new RegExp(FIELD_PREFIX, 'gi')
 const BLOCKS: ReadonlyMap<string, Kind> = new Map([
   ['meta-bind', 'meta-bind'], ['meta-bind-button', 'button block'],
   ['meta-bind-js-view', 'JS view'], ['meta-bind-embed', 'embed'],
 ])
 
 function field(source: string, line: number, inline: boolean): Declaration | undefined {
-  const prefix = PREFIX.exec(source)?.[1]
+  const match = FIELD_PREFIX.exec(source)
+  if (inline && match && match.index > 0) {
+    return {
+      line, source, kind: match[1].toUpperCase() as Kind, inline,
+      problem: 'Meta Bind renders an inline field only when the whole code span is the declaration (it must start with INPUT[, VIEW[ or BUTTON[ and end with ]). Remove the other text from the backticks; for a block field use a fenced code block: ```meta-bind on its own line, the declaration, then ```.',
+    }
+  }
+  const prefix = match?.index === 0 ? match[1] : undefined
   if (!prefix) {
     if (!inline && !source) return undefined
     if (inline && !/^[A-Z][A-Z0-9_-]*\[/.test(source)) return undefined
@@ -96,12 +103,23 @@ function stripQuote(line: string, limit = Infinity): { depth: number; content: s
 
 export function scanDeclarations(markdown: string): Declaration[] {
   const lines = markdown.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/)
+  const declarations: Declaration[] = []
   let index = 0
   if (/^---[ \t]*$/.test(lines[0])) {
     const end = lines.findIndex((line, number) => number > 0 && /^(?:---|\.\.\.)[ \t]*$/.test(line))
-    if (end >= 0) index = end + 1
+    if (end >= 0) {
+      for (let number = 1; number < end; number++) {
+        const source = lines[number]
+        const match = FIELD_PREFIX.exec(source)
+        if (!match) continue
+        declarations.push({
+          line: number + 1, source, kind: match[1].toUpperCase() as Kind, inline: false,
+          problem: 'Meta Bind does not render fields inside frontmatter, and this text replaces the property value itself. Keep the property value (for example status: 진행) and put the field in the note body.',
+        })
+      }
+      index = end + 1
+    }
   }
-  const declarations: Declaration[] = []
   let paragraph: string[] = []
   let quoteDepth = 0
   const listIndents: number[] = []

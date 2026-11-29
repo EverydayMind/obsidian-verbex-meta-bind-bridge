@@ -5,7 +5,7 @@ import { fence, inline } from './fakeMetaBind'
 describe('scanDeclarations', () => {
   it('preserves line numbers, skips frontmatter and other fences, and accepts CRLF and tildes', () => {
     const note = [
-      '---', 'example: ' + inline('INPUT[text:skip]'), '---',
+      '---', 'example: ordinary value', '---',
       'Text ' + inline('INPUT[text:title]'), '````text', inline('INPUT[text:skip]'), '```',
       '```` not a closer', '`````', '~~~meta-bind', 'INPUT[select:choice]', '~~~~', '',
       fence('meta-bind-button', 'label: Run'), fence('meta-bind-js-view', 'code'), fence('meta-bind-embed', '[[Beta]]'),
@@ -20,6 +20,27 @@ describe('scanDeclarations', () => {
     const items = scanDeclarations(text)
     expect(items.map((x) => x.source)).toEqual(['INPUT[text:a]', 'INPUT[text:`b`]', 'VIEW[{bad}]`', 'INPUT[text:c] '])
     expect(items.map((x) => Boolean(x.problem))).toEqual([false, false, true, true])
+  })
+
+  it('reports the first field prefix in each misplaced code span at the opening line', () => {
+    const text = [
+      'Text ' + inline('meta-bind\nINPUT[select(option(계획), option(진행)):status]'),
+      inline('example view[{status}] BUTTON[go]'), inline('example NOTINPUT[text:skip]'),
+      fence('text', inline('example INPUT[text:skip]')), inline('INPUT[text:status]'),
+    ].join('\n')
+    expect(scanDeclarations(text).map(({ line, kind, problem }) => [line, kind, Boolean(problem)])).toEqual([
+      [1, 'INPUT', true], [3, 'VIEW', true], [8, 'INPUT', false],
+    ])
+  })
+
+  it.each(['---', '...'])('reports one misplaced field per frontmatter line before %s', (closer) => {
+    const text = [
+      '---', 'status: input[inlineSelect(option(진행)):status]', 'example: ' + inline('BUTTON[go] VIEW[{status}]'),
+      'label: NOTINPUT[text:skip]', closer, inline('INPUT[text:status]'),
+    ].join('\n')
+    expect(scanDeclarations(text).map(({ line, kind, problem }) => [line, kind, Boolean(problem)])).toEqual([
+      [2, 'INPUT', true], [3, 'BUTTON', true], [6, 'INPUT', false],
+    ])
   })
 
   it('reports nearly valid syntax and accepts percent signs outside the span', () => {

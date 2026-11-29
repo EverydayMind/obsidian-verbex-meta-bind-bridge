@@ -57,7 +57,16 @@ Inline fields go inside backticks, whole: `` `INPUT[toggle:done]` ``. Text such 
 | `inlineList` | yes | | list |
 | `list`, `progressBar`, `editor` | **block only** | | list / number / text |
 
-- Block only means a ```` ```meta-bind ```` code block that holds exactly one declaration.
+- Block only means a ```` ```meta-bind ```` code block that holds exactly one declaration. Put the fences on their own lines (do not imitate a block with inline code):
+
+````text
+```meta-bind
+INPUT[select(option(todo), option(doing), option(done)):status]
+```
+````
+
+- Fields go in the note **body**. A declaration in a frontmatter value is not rendered and only breaks the property value; keep the value as it is (`status: doing`).
+- Put only the declaration inside the backticks. `Status INPUT[...]` with other text before it is not rendered.
 - Bind targets: `property`, `nested.property`, `Other Note#property` (another note, found like a link), `memory^name` (temporary, not saved).
 - VIEW: `{property}` and `{Other Note#property}` inside the expression. Types `math` (default), `text`, `link`, `image`. `VIEW[...][math:property]` **writes** the result to `property` every time the note is shown.
 - Buttons:

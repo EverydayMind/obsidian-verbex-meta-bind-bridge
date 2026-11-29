@@ -98,6 +98,28 @@ describe('host capability and availability', () => {
 })
 
 describe('note_fields', () => {
+  it.each(['note', 'text'])('reports misplaced fields as declaration errors in %s mode', async (mode) => {
+    const markdown = [
+      '---', 'status: INPUT[inlineSelect(option(진행)):status]', 'example: ' + inline('VIEW[{status}]'), '---',
+      inline('meta-bind\nINPUT[select(option(계획), option(진행)):status]'), inline('INPUT[text:status]'),
+    ].join('\n')
+    const plugin = fakeMetaBind()
+    const validateInput = vi.spyOn(plugin.api.mb.inputFieldParser, 'fromStringAndValidate')
+    const { provider } = createBridgeRuntime(ports({ readNote: async () => markdown }, plugin), '0.1.0')
+    const result = await provider.callTool('note_fields', { path: PATH, text: mode === 'text' ? markdown : undefined })
+    const body = result.content[0].text
+    expect(result.isError).toBeUndefined()
+    expect(body).toContain('1 ok, 0 warnings, 3 errors.')
+    expect(body.match(/^L\d+ (?:error|ok) \w+/gm)).toEqual(['L2 error INPUT', 'L3 error VIEW', 'L5 error INPUT', 'L7 ok INPUT'])
+    const frontmatterError = '  error: Meta Bind does not render fields inside frontmatter, and this text replaces the property value itself. Keep the property value (for example status: 진행) and put the field in the note body.'
+    expect(body.match(/^  error:.*$/gm)).toEqual([
+      frontmatterError, frontmatterError,
+      '  error: Meta Bind renders an inline field only when the whole code span is the declaration (it must start with INPUT[, VIEW[ or BUTTON[ and end with ]). Remove the other text from the backticks; for a block field use a fenced code block: ```meta-bind on its own line, the declaration, then ```.',
+    ])
+    expect(validateInput).toHaveBeenCalledExactlyOnceWith('INPUT[text:status]', PATH)
+    expect(plugin.forbidden).not.toHaveBeenCalled()
+  })
+
   it('rejects invalid arguments with a corrected call', async () => {
     const { provider } = createBridgeRuntime(ports(), '0.1.0')
     for (const args of [
