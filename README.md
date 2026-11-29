@@ -6,7 +6,7 @@ It is a small provider for the agentinterop protocol (v1). It has no commands, n
 
 ## Requirements
 
-- **Verbex 0.2.0 or later** (the first Verbex release that hosts Bridges; it advertises `host-capabilities-v1`). Without it the Bridge offers no tools and shows one notice per session when an older Verbex is enabled: "Verbex Meta Bind Bridge needs a newer Verbex." A Verbex release after 0.3.2 is recommended: it shows Meta Bind syntax in chat answers as plain text (see Known limits).
+- **Verbex 0.2.0 or later** (the first Verbex release that hosts Bridges; it advertises `host-capabilities-v1`). Without it the Bridge offers no tools and shows one notice per session when an older Verbex is enabled: "Verbex Meta Bind Bridge needs a newer Verbex." **Verbex 0.3.3 or later is recommended**: it shows Meta Bind syntax in chat answers as plain text (see Known limits).
 - The **Meta Bind** plugin (`obsidian-meta-bind-plugin`), enabled. Tested with Meta Bind 1.5.x. The Bridge calls Meta Bind's parsers (`inputFieldParser`, `viewFieldParser`, `jsViewFieldParser`, `buttonParser`) and `api.parseBindTarget`; it reads nothing else from Meta Bind except its settings.
 - Obsidian 1.8.7 or newer.
 
@@ -40,7 +40,7 @@ Results name every note they read (`dev.agentinterop/evidencePaths`), so Verbex 
 ## With Bases and Chart Hands
 
 - Meta Bind fields and a Base table show the same frontmatter, so a dashboard can combine a Base view embed (`![[Projects.base#Active]]`) with VIEW or INPUT fields bound to other notes.
-- For totals per group, Verbex's `render_base` can return the Bases engine's summaries (Verbex versions after 0.3.2).
+- For totals per group, Verbex's `render_base` can return the Bases engine's summaries (Verbex 0.3.3 or later).
 - Chart Hands does not read `.base` files: the agent passes the numbers from `render_base` to `build_chart`. A chart is a copy of the values at that moment.
 
 ## Known limits
@@ -48,7 +48,7 @@ Results name every note they read (`dev.agentinterop/evidencePaths`), so Verbex 
 - The Bridge never mounts fields, runs JavaScript, presses buttons or edits notes.
 - VIEW values are computed by the Bridge for the subset above. If a Meta Bind user replaced a math function with `mathJSImport`, the note may show a different value.
 - Button IDs are looked up in the Meta Bind button templates and in the checked note or text, as Meta Bind does; buttons in other notes are not searched.
-- **Chat rendering in Verbex 0.3.2 and earlier:** those Verbex versions render Meta Bind fields that appear in a chat answer as live fields bound to the open note, and a VIEW with a write target writes that note when the answer is shown. Later Verbex versions render inline code and Meta Bind code blocks in chat as plain text. The bundled Skill tells the agent to show syntax only in `text` code blocks.
+- **Chat rendering in Verbex 0.3.2 and earlier:** those Verbex versions render Meta Bind fields that appear in a chat answer as live fields bound to the open note, and a VIEW with a write target writes that note when the answer is shown. Verbex 0.3.3 and later render inline code and Meta Bind code blocks in chat as plain text. The bundled Skill tells the agent to show syntax only in `text` code blocks.
 
 ## Settings
 
