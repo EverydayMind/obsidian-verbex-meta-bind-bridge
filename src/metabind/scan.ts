@@ -92,6 +92,7 @@ const FENCE = /^( {0,3})(`{3,}|~{3,})(.*)$/
 const QUOTE = /^ {0,3}>/
 const LIST_ITEM = /^( {0,3})([-+*]|\d{1,9}[.)])(?=[ \t])/
 const PROPERTY_LINE = /^(?![ \t]*(?:[-+*]|\d{1,9}[.)])[ \t])[ \t]*(?:"(?:\\.|[^"\\])+"|'(?:''|[^'])+'|[^\s:#[\]{}>|][^:]*):(?:[ \t]|$)/
+const PROPERTY_CONTINUATION = /^(?:[ \t]|- |#|$)/
 
 function indentation(line: string, start: number, stop = Infinity): { width: number; length: number } {
   let column = start
@@ -138,7 +139,9 @@ export function scanDeclarations(markdown: string, draft = false): Declaration[]
   let index = 0
   if (/^---[ \t]*$/.test(lines[0])) {
     const end = lines.findIndex((line, number) => number > 0 && /^(?:---|\.\.\.)[ \t]*$/.test(line))
-    if (end >= 0 && (!draft || (end > 1 && lines.slice(1, end).every((line) => PROPERTY_LINE.test(line))))) {
+    const properties = draft && end > 0 ? lines.slice(1, end) : []
+    if (end >= 0 && (!draft || (lines[end].startsWith('---') && properties.some((line) => PROPERTY_LINE.test(line)) &&
+      properties.every((line) => PROPERTY_LINE.test(line) || PROPERTY_CONTINUATION.test(line))))) {
       for (let number = 1; number < end; number++) {
         const source = lines[number]
         const match = FIELD_PREFIX.exec(source)

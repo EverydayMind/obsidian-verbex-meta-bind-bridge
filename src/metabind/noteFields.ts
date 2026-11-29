@@ -1,5 +1,5 @@
 import { MAX_PATH_CHARS, MAX_TEXT_CHARS } from '../provider/descriptor'
-import { buttonIndex, describeGroup, inspectButton, linkTarget, type ButtonPorts } from './buttons'
+import { buttonIndex, describeGroup, hiddenButtonWarning, inspectButton, linkTarget, type ButtonPorts } from './buttons'
 import { parseDeclaration, range, record, requireShape, type BindTarget, type Diagnostic, type MetaBindSettings, type ParsedDeclaration, type ParserPort } from './parse'
 import { CORRECTED_MARKDOWN, SAME_TEXT, exampleCall, report, type ReportEntry } from './report'
 import { scanDeclarations } from './scan'
@@ -222,13 +222,24 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     }
   }
   const parsed: ParsedDeclaration[] = []
-  for (const declaration of scanDeclarations(markdown, draft)) {
-    checkCancelled(signal)
-    if (draft || declaration.line >= fromLine || declaration.kind === 'button block') {
-      parsed.push(parseDeclaration(declaration, path, parser, settings))
+  const buttonBlocks: ParsedDeclaration[] = []
+  const buttonReferences = new Set<string>()
+  const addButtonReferences = ({ details, diagnostics }: ParsedDeclaration) => {
+    if (details?.kind === 'group' && !diagnostics.some(({ level }) => level === 'error')) {
+      for (const id of details.ids) buttonReferences.add(id)
     }
   }
-  const buttons = buttonIndex(parsed, buttonTemplates)
+  for (const declaration of scanDeclarations(markdown, draft)) {
+    checkCancelled(signal)
+    const reportable = draft || declaration.line >= fromLine
+    const buttonBlock = declaration.kind === 'button block'
+    if (!reportable && !buttonBlock && (excluded || declaration.kind !== 'BUTTON' || declaration.problem)) continue
+    const entry = parseDeclaration(declaration, path, parser, settings)
+    if (reportable) parsed.push(entry)
+    if (buttonBlock) buttonBlocks.push(entry)
+    if (!excluded) addButtonReferences(entry)
+  }
+  const buttons = buttonIndex(buttonBlocks, buttonTemplates)
   const frontmatter = new Map<string, unknown>()
   const context: Inspection = {
     path, draft, settings, buttons,
@@ -239,9 +250,31 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     ports: { parseYaml: ports.parseYaml, resolveLink: ports.resolveLink, parser, addEvidence },
   }
   const entries: ReportEntry[] = []
+  const hiddenButtons: { entry: ReportEntry; id: string | undefined; replaced: boolean }[] = []
   for (const declaration of parsed) {
     checkCancelled(signal)
-    if (draft || declaration.line >= fromLine) entries.push(inspect(declaration, context))
+    const entry = inspect(declaration, context)
+    entries.push(entry)
+    const { details, line } = declaration
+    if (details?.kind === 'button' && details.config.hidden === true && !entry.diagnostics.some(({ level }) => level === 'error')) {
+      const { id } = details.config
+      const lastLine = id ? buttons.local.get(id) : undefined
+      hiddenButtons.push({ entry, id, replaced: lastLine !== undefined && lastLine > line })
+    }
+  }
+  if (draft && !excluded && hiddenButtons.some(({ id, replaced }) => id && !replaced && !buttonReferences.has(id))) {
+    const note = await ports.readNote(path)
+    checkCancelled(signal)
+    for (const declaration of scanDeclarations(note)) {
+      checkCancelled(signal)
+      if (declaration.kind === 'BUTTON' && !declaration.problem) {
+        addButtonReferences(parseDeclaration(declaration, path, parser, settings))
+      }
+    }
+  }
+  for (const { entry, id, replaced } of hiddenButtons) {
+    const warning = hiddenButtonWarning(id, buttonReferences, excluded, replaced)
+    if (warning) entry.diagnostics.push(warning)
   }
   return { text: report(path, entries, draft, excluded, fromLine), evidencePaths: [...evidence] }
 }

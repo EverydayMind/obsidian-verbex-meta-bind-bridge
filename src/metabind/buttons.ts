@@ -51,6 +51,26 @@ export function describeGroup(ids: string[], index: ReturnType<typeof buttonInde
   return { facts, diagnostics }
 }
 
+export function hiddenButtonWarning(id: string | undefined, references: ReadonlySet<string>, excluded: boolean, replaced: boolean): Diagnostic | undefined {
+  if (excluded) return {
+    level: 'warning', effect: 'this note is in a Meta Bind excluded folder, so BUTTON[...] lines are not rendered and this hidden button is not visible',
+    cause: 'move the note out of the excluded folder, or remove hidden',
+  }
+  if (replaced) return {
+    level: 'warning', effect: 'hidden: true and a later block with the same id replaces it, so this button is never shown',
+    cause: 'use a different id, or remove this block',
+  }
+  if (!id) return {
+    level: 'warning', effect: 'hidden: true without an id: nothing can show this button',
+    cause: 'add an id and a BUTTON[id] line, or remove hidden',
+  }
+  if (references.has(id)) return undefined
+  return {
+    level: 'warning', effect: `hidden: true and no \`BUTTON[${id}]\` line in this note shows it, so the button is not visible`,
+    cause: `add ${id} to a BUTTON[...] line, or remove hidden`,
+  }
+}
+
 function ignoredKeys(raw: unknown, config: RecordValue, actionType?: string): Diagnostic[] {
   if (!record(raw)) return []
   const location = actionType ? `${/^[aeiou]/i.test(actionType) ? 'an' : 'a'} ${actionType} option` : 'a button option'

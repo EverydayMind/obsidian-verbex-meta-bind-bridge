@@ -178,8 +178,12 @@ export function fakeMetaBind(parseYaml: (source: string) => unknown = JSON.parse
           return { config, ...errors() }
         },
         fromGroupString(source: string) {
-          const body = source.slice(7, -1).trim()
-          return { referencedButtonIds: body ? body.split(',').map((id) => id.trim()) : [], ...errors() }
+          const group = /^BUTTON\[([^\[\]\^]*)\]$/.exec(source)
+          const ids = group?.[1].split(',').map((id) => id.trim())
+          if (group?.[0] !== source || !ids || ids.some((id) => !id)) {
+            return { referencedButtonIds: [], ...errors(syntaxError('Expected a BUTTON group with non-empty ids')) }
+          }
+          return { referencedButtonIds: ids, ...errors() }
         },
       },
     },
