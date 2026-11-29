@@ -93,6 +93,7 @@ actions:
 - 선택지는 `option(값)`이다. `select(가, 나)`는 선택지가 없고 Meta Bind는 경고만 한다.
 - 범위는 `minValue`·`maxValue`·`stepSize`다. `min(0)`은 무시된다.
 - `createNote`는 템플릿을 받지 않는다. 템플릿은 `templaterCreateNote`와 Templater 플러그인이 필요하다. `template:` 같은 모르는 키는 조용히 버려진다.
+- `hidden: true`는 버튼 블록 자체를 숨긴다. 그러면 버튼은 같은 노트의 `` `BUTTON[id]` `` 줄이 그 id를 적은 곳에만 보인다. 그 줄에 id를 더하거나 `hidden`을 뺀다.
 - `js`·`inlineJS`·JS 보기 필드·`evaluate: true`인 `updateMetadata`는 JS Engine 플러그인과 Meta Bind의 JavaScript 설정(기본 꺼짐)이 필요하다.
 - 선택지 값은 노트들이 실제로 쓰는 값과 같아야 한다. `find_by_property`로 확인한다(`fields`가 값 분포를 보인다).
 - `BIND[...]` 문법이나 Meta Bind 콜아웃은 없다. 위의 모양만 쓴다.

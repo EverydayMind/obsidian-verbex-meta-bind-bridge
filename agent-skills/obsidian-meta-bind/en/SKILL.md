@@ -93,6 +93,7 @@ actions:
 - Choices are `option(value)`. `select(a, b)` has no choices; Meta Bind only warns.
 - Ranges are `minValue`, `maxValue`, `stepSize`. `min(0)` is ignored.
 - `createNote` takes no template. A template needs `templaterCreateNote` and the Templater plugin. Unknown keys such as `template:` are dropped silently.
+- `hidden: true` hides the button block itself. The button then shows only where a `` `BUTTON[id]` `` line in the same note names its id; add the id to that line, or leave `hidden` out.
 - `js`, `inlineJS`, JS view fields and `updateMetadata` with `evaluate: true` need the JS Engine plugin and Meta Bind's JavaScript setting (off by default).
 - Choice values must match the values the notes really use. Check them with `find_by_property` (`fields` shows the value distribution).
 - There is no `BIND[...]` syntax and no Meta Bind callout. Use only the forms above.
