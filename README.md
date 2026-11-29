@@ -1,34 +1,78 @@
 # Verbex Meta Bind Bridge
 
-Adds a read-only Meta Bind field checker to the Verbex AI agent.
+Lets the [Verbex](https://github.com/everydaymind) AI agent check [Meta Bind](https://github.com/mProjectsCode/obsidian-meta-bind-plugin) fields with Meta Bind's own parser and read the values they show. It never writes a note, never renders a field and never presses a button: the agent changes notes only with Verbex's own edit tools, which go through Diff approval.
+
+It is a small provider for the agentinterop protocol (v1). It has no commands, no editor features and no network access.
 
 ## Requirements
 
-- Obsidian 1.8.7 or newer
-- Verbex 0.2.0 or newer, advertising `host-capabilities-v1`
-- Meta Bind enabled (tested with Meta Bind 1.5.x)
+- **Verbex 0.2.0 or later** (the first Verbex release that hosts Bridges; it advertises `host-capabilities-v1`). Without it the Bridge offers no tools and shows one notice per session when an older Verbex is enabled: "Verbex Meta Bind Bridge needs a newer Verbex." A Verbex release after 0.3.2 is recommended: it shows Meta Bind syntax in chat answers as plain text (see Known limits).
+- The **Meta Bind** plugin (`obsidian-meta-bind-plugin`), enabled. Tested with Meta Bind 1.5.x. The Bridge calls Meta Bind's parsers (`inputFieldParser`, `viewFieldParser`, `jsViewFieldParser`, `buttonParser`) and `api.parseBindTarget`; it reads nothing else from Meta Bind except its settings.
+- Obsidian 1.8.7 or newer.
 
-Enable the bridge in Community plugins and approve it once in Verbex.
+Approve the Bridge once in Verbex like any plugin tool.
 
-## What it adds
+## What you can ask
 
-`note_fields` lists declarations, stored values, input constraints, supported VIEW results, and button effects. Pass `path` to inspect a saved note, or `path` and `text` to check Markdown you plan to insert into an existing note. The bridge also supplies the Obsidian Meta Bind Guide in English and Korean.
+| You want to… | Example request | What the agent does |
+| --- | --- | --- |
+| See what a note's fields are set to | "What do the fields in this note show? What percentage does the spend field display?" | `note_fields` on the note: stored values, allowed values, the computed VIEW value |
+| Add fields | "Add a status dropdown (todo, doing, done), a 0–100 progress slider and a due date picker to this note." | Drafts the Markdown, checks it with `note_fields` (`path` + `text`), inserts it with approval, checks again |
+| Fix fields that do not show | "The input fields in this note don't appear. Fix them." | `note_fields` lists every problem Meta Bind ignores silently, with a hint, then edits |
+| Change a value a field shows | "Set progress to 70 and spent to 3600." | Edits the frontmatter with `update_frontmatter`, using the allowed values |
+| Understand buttons | "What do the buttons in this dashboard do? Is any of them risky?" | Lists each button's actions and effects (creates notes, changes notes, runs commands, runs JavaScript) |
+| Ask the agent to press a button | "Press the 'archive' button." | Explains that it cannot press buttons and, when possible, makes the same change through approval |
+| Build a dashboard with Bases and charts | "Add sliders for every project's progress to this dashboard." / "Chart progress per project." | Writes INPUT fields bound to other notes (`Project#progress`), embeds Base views, builds Chart Hands charts from `render_base` numbers |
 
-## Details
+## What `note_fields` reports
 
-Meta Bind's own parsers check INPUT, VIEW, BUTTON, button YAML, and JavaScript view declarations. The bridge reads stored values through Obsidian's frontmatter cache. Results carry the inspected note and any other source notes they disclose, so Verbex can enforce AI privacy. For truncated results, repeat the call with the reported `from_line` and the same `path` and `text`, if supplied.
+`note_fields` takes `path` (an existing `.md` note), optional `text` (Markdown you plan to put into that note, up to 20,000 characters) and optional `from_line` (to continue a long result).
+
+- **Every declaration** in document order with its line: inline `INPUT[…]`, `VIEW[…]`, `BUTTON[…]` in backticks, and `meta-bind`, `meta-bind-button`, `meta-bind-js-view`, `meta-bind-embed` code blocks.
+- **Status per declaration:** `ok`, `warning` (Meta Bind draws it but drops part of it) or `error` (Meta Bind does not draw it or shows an error box). Meta Bind's own messages are passed through, with a short hint for common mistakes (`toogle` → `toggle`, `min(…)` → `minValue(…)`, `select(a, b)` → `option(a), option(b)`, block-only inputs used inline, `createNote` with a template key).
+- **Problems Meta Bind ignores silently:** a declaration outside backticks, text after the closing `]` inside the backticks, other text before the prefix, a declaration inside frontmatter, an unknown prefix such as `BIND[`, button YAML keys that Meta Bind drops, a VIEW that refers to a property the note does not have (with a similar name if there is one), a `BUTTON[id]` with no matching button.
+- **Bindings and values:** where each field stores its value (note and property), the stored frontmatter value, the allowed options or range, and toggle values. Fields bound to temporary storage (`memory^`, `globalMemory^`, `scope^`) are marked as temporary; their values are not read.
+- **VIEW results:** computed by the Bridge itself for a checked subset — numbers, `+ - * / % ^`, parentheses, `round`, `floor`, `ceil`, `abs`, `min`, `max`, `sqrt` — and for text views. Anything else (units, other functions) is reported as "not computed". A VIEW with a write target (`VIEW[…][math:property]`) is flagged: Meta Bind writes that property every time the note is shown.
+- **Buttons:** label, id and each action's effect. JavaScript actions say whether Meta Bind's JavaScript setting is on.
+
+Results name every note they read (`dev.agentinterop/evidencePaths`), so Verbex refuses the whole result when one of them is AI-private.
+
+## With Bases and Chart Hands
+
+- Meta Bind fields and a Base table show the same frontmatter, so a dashboard can combine a Base view embed (`![[Projects.base#Active]]`) with VIEW or INPUT fields bound to other notes.
+- For totals per group, Verbex's `render_base` can return the Bases engine's summaries (Verbex versions after 0.3.2).
+- Chart Hands does not read `.base` files: the agent passes the numbers from `render_base` to `build_chart`. A chart is a copy of the values at that moment.
 
 ## Known limits
 
-- The bridge never mounts fields, runs JavaScript, presses buttons, or edits notes. Use an approved Verbex edit to change stored properties.
-- Temporary storage values are unavailable. Embeds are reported without expanding their contents.
-- The bridge directly evaluates a small subset of math expressions. Custom functions or overrides registered through `mathJSImport` may make the rendered value differ. Text views return plain text or Markdown source.
-- Button ID lookup uses settings templates and declarations in the inspected note or supplied text. It does not observe the live mount state.
+- The Bridge never mounts fields, runs JavaScript, presses buttons or edits notes.
+- VIEW values are computed by the Bridge for the subset above. If a Meta Bind user replaced a math function with `mathJSImport`, the note may show a different value.
+- Button IDs are looked up in the Meta Bind button templates and in the checked note or text, as Meta Bind does; buttons in other notes are not searched.
+- **Chat rendering in Verbex 0.3.2 and earlier:** those Verbex versions render Meta Bind fields that appear in a chat answer as live fields bound to the open note, and a VIEW with a write target writes that note when the answer is shown. Later Verbex versions render inline code and Meta Bind code blocks in chat as plain text. The bundled Skill tells the agent to show syntax only in `text` code blocks.
 
 ## Settings
 
-The settings tab shows Verbex compatibility, the Meta Bind version and state, and the supplied Skill. The bridge has no editable settings.
+The settings tab only shows status: whether Verbex supports the Bridge, whether Meta Bind is enabled (and its version), and the Skill offered to Verbex. The Bridge has no settings of its own.
+
+The tool list does not depend on whether Meta Bind is on, so toggling Meta Bind never asks you to approve the Bridge again. When Meta Bind is off, Verbex hides `note_fields` and shows the reason in its tool settings.
 
 ## Build
 
-With Node.js 20 or newer, run `npm ci`, `npm run typecheck`, `npm test`, `npm run lint`, and `npm run build`. The build produces `main.js` and `dist/manifest.json`. Use `npm run build:repro` to check reproducibility.
+```
+npm ci
+npm run typecheck
+npm run lint
+npm run lint:no-node-types   # lint as the Obsidian review bot does, without @types/node
+npm test
+npm run build        # main.js and dist/ (not minified, on purpose)
+npm run build:repro  # builds twice and compares hashes
+npm run release:check
+```
+
+The Skill data in `src/provider/agent-assets.generated.json` is generated from `agent-skills/` by the Verbex generator (`npx tsx scripts/plugin-skills.ts generate|check <this repository>` from the Verbex repository). The copy of the `host-capabilities-v1` contract in `contracts/` is owned by Verbex and compared with its manifest by `npm test`.
+
+The automated tests use a fake Meta Bind shaped like Meta Bind 1.5.1; real-plugin checks were run in an isolated Obsidian vault.
+
+## License
+
+MIT
