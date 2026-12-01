@@ -26,6 +26,21 @@ Meta Bind turns small declarations inside a note into live controls. Every value
 - `{"path": "<note>", "text": "<markdown>"}` checks Markdown you plan to put into that note, before you write it.
 - When a result is cut, call again with `from_line` as the result says.
 
+## First-time users and sample requests
+
+When the user wants to try Meta Bind for the first time ("make me a sample", "how do I use it?"):
+
+1. Do not change the note that is open (a daily note, for example). Create a new note `Meta Bind sample.md` (in the folder the vault conventions suggest, if any) as one file with frontmatter and body; it goes through approval. Change the open note only when the user asks for it.
+2. Keep the sample small: 2–3 properties, 2–3 inline inputs (`inlineSelect`, `slider`, `toggle`, `date`) and one `VIEW` that shows their value. Leave out VIEWs with a `math:` write target, date arithmetic, buttons and JavaScript.
+3. After creating it, check it with `note_fields` (`path`) and fix any problem. Say that it was created only after this check.
+4. Keep the answer to three short parts.
+   - What it is: Meta Bind turns note properties (frontmatter) into controls such as dropdowns and sliders; using a control changes the property value.
+   - Where to see it: in Reading view or Live Preview (Source mode shows the plain text).
+   - What to try: change one field and watch the value change in the Properties panel.
+   Add one line per field saying what it changes; do not restate the syntax in words.
+5. When explaining the general form, do not put placeholders such as `INPUT[...]` or `INPUT[type:property]` in backticks. Put only declarations that really work in backticks.
+6. If you cannot create the note, or the user wants the sample in chat only, put the whole note (with frontmatter) in **one** `text` fence whose outer fence has four backticks, and say "paste all of it into a new note" (so a ```` ```meta-bind ```` block inside does not close it).
+
 ## Workflow
 
 1. To know which fields a note has, their values or what a button does, call `note_fields` with `path`. Do not guess from `read_file`: many mistakes look fine as text.
