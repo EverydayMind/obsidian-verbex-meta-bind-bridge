@@ -1,4 +1,6 @@
 import type { AssetsDescriptor, ReadAssetResult } from '../../contracts/agentinterop/host-capabilities-v1/protocol'
+import type { AnswerCheckMember } from '../../contracts/agentinterop/answer-check-v1/protocol'
+import { checkAnswer } from '../metabind/answerCheck'
 import { checkCancelled, noteFields, noteFieldsArgs, NoteFieldsError, type NotePorts } from '../metabind/noteFields'
 import { DeclarationShapeError } from '../metabind/parse'
 import { exampleCall } from '../metabind/report'
@@ -11,8 +13,11 @@ import { META_ERROR, META_EVIDENCE_PATHS, TOOL_NAMES, type InvocationContext, ty
 
 export type BridgePorts = NotePorts & {
   hostSupported(): boolean
+  answerCheckSupported(): boolean
+  anyNotePath(): string | undefined
   metaBind(): MetaBindStatus
   locale(): 'ko' | 'en'
+  membersChanged?(): void
 }
 
 type Provider = {
@@ -24,11 +29,12 @@ type Provider = {
   describeAssets?(): AssetsDescriptor
   readAsset?(request: unknown): ReadAssetResult
   toolAvailability?(): ToolAvailability
+  answerCheck?: AnswerCheckMember
 }
 
 export type BridgeRuntime = { provider: Provider; syncHostMembers(): boolean; dispose(): void }
 
-const HOST_MEMBERS = ['describeAssets', 'readAsset', 'toolAvailability'] as const
+const HOST_MEMBERS = ['describeAssets', 'readAsset', 'toolAvailability', 'answerCheck'] as const
 const EXAMPLE_PATH = 'Projects/Alpha.md'
 
 function errorResult(code: string, message: string, evidencePaths?: string[]): ToolResult {
@@ -47,6 +53,8 @@ const retry = (code: string, message: string, path = EXAMPLE_PATH): ToolResult =
 
 export function createBridgeRuntime(ports: BridgePorts, version: string): BridgeRuntime {
   let disposed = false
+  let initialized = false
+  let notificationPending = false
   const dispose = () => {
     disposed = true
     for (const member of HOST_MEMBERS) Reflect.deleteProperty(provider, member)
@@ -101,8 +109,8 @@ export function createBridgeRuntime(ports: BridgePorts, version: string): Bridge
 
   function syncHostMembers(): boolean {
     const supported = !disposed && ports.hostSupported()
-    if (supported && !Object.hasOwn(provider, 'describeAssets')) {
-      const members = {
+    let changed = false
+    const members = {
         describeAssets: () => {
           if (disposed) throw new Error('Provider disposed')
           return describeAgentAssets()
@@ -112,16 +120,29 @@ export function createBridgeRuntime(ports: BridgePorts, version: string): Bridge
           return readAgentAsset(request)
         },
         toolAvailability: () => buildToolAvailability(() => ports.metaBind(), () => ports.locale()),
+        answerCheck: { version: 1 as const, triggers: ['INPUT[', 'VIEW[', 'BUTTON[', 'meta-bind'], check: (request: { text: string }) => checkAnswer(request, () => ports.metaBind(), () => ports.anyNotePath()) },
       }
-      for (const member of HOST_MEMBERS) {
+    for (const member of HOST_MEMBERS) {
+      const enabled = member === 'answerCheck' ? !disposed && ports.answerCheckSupported() : supported
+      if (enabled && !Object.hasOwn(provider, member)) {
         Object.defineProperty(provider, member, { value: members[member], enumerable: true, writable: true, configurable: true })
+        changed = true
+      } else if (!enabled && Object.hasOwn(provider, member)) {
+        Reflect.deleteProperty(provider, member)
+        changed = true
       }
-    } else if (!supported) {
-      for (const member of HOST_MEMBERS) Reflect.deleteProperty(provider, member)
+    }
+    if (initialized && changed && !notificationPending && ports.membersChanged) {
+      notificationPending = true
+      queueMicrotask(() => {
+        notificationPending = false
+        if (!disposed) ports.membersChanged?.()
+      })
     }
     return supported
   }
 
   syncHostMembers()
+  initialized = true
   return { provider, syncHostMembers, dispose }
 }

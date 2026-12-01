@@ -1,6 +1,7 @@
 import { Notice, Plugin, TFile, getLanguage, parseYaml } from 'obsidian'
 import { createBridgeRuntime, type BridgeRuntime } from './provider/provider'
-import { hostSupport, metaBindStatus, pickLocale, verbexNeedsUpdate } from './provider/hostSupport'
+import { contractSupport, hostSupport, metaBindStatus, pickLocale, verbexNeedsUpdate } from './provider/hostSupport'
+import { ANSWER_CHECK_CONTRACT } from '../contracts/agentinterop/answer-check-v1/protocol'
 import { AGENT_CAPABILITY_PROVIDER, PROVIDERS_CHANGED_EVENT } from './provider/protocol'
 import { BridgeSettingTab } from './settings/settingTab'
 
@@ -20,6 +21,7 @@ function obsidianLocale(): 'ko' | 'en' {
 export default class VerbexMetaBindBridge extends Plugin {
   private runtime?: BridgeRuntime
   private lastSupported = false
+  private lastMembers = ''
   private noticeShown = false
   private noticeTimer?: number
 
@@ -31,6 +33,9 @@ export default class VerbexMetaBindBridge extends Plugin {
     }
     this.runtime = createBridgeRuntime({
       hostSupported: () => hostSupport(app) === 'supported',
+      answerCheckSupported: () => contractSupport(app, ANSWER_CHECK_CONTRACT) === 'supported',
+      membersChanged: () => this.syncHost(false),
+      anyNotePath: () => app.vault.getMarkdownFiles()[0]?.path,
       metaBind: () => metaBindStatus(app),
       locale: obsidianLocale,
       noteExists: (path) => markdownFile(path) !== undefined,
@@ -57,6 +62,7 @@ export default class VerbexMetaBindBridge extends Plugin {
     })
     this.addSettingTab(new BridgeSettingTab(app, this))
     this.lastSupported = this.runtime.syncHostMembers()
+    this.lastMembers = this.hostMembers()
     this.registerEvent(
       (app.workspace as unknown as { on(name: string, callback: () => void): ReturnType<typeof app.workspace.on> }).on(
         PROVIDERS_CHANGED_EVENT, () => this.syncHost(false),
@@ -71,10 +77,18 @@ export default class VerbexMetaBindBridge extends Plugin {
 
   private syncHost(forceEvent: boolean): void {
     const supported = this.runtime?.syncHostMembers() ?? false
-    if (supported !== this.lastSupported || forceEvent) {
+    const members = this.hostMembers()
+    if (supported !== this.lastSupported || members !== this.lastMembers || forceEvent) {
       this.lastSupported = supported
+      this.lastMembers = members
       this.app.workspace.trigger(PROVIDERS_CHANGED_EVENT)
     }
+  }
+
+  private hostMembers(): string {
+    const provider = this.runtime?.provider
+    return ['describeAssets', 'readAsset', 'toolAvailability', 'answerCheck']
+      .filter((member) => provider && Object.hasOwn(provider, member)).join(',')
   }
 
   private maybeNotice(): void {

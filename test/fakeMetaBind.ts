@@ -63,6 +63,7 @@ function inputArguments(source: string) {
 
 // Parser return objects mirror the 1.5.1 probe and source. The grammar here is only for the test cases.
 export function fakeMetaBind(parseYaml: (source: string) => unknown = JSON.parse) {
+  let noteExists = (path: string) => path === PATH || path === OTHER || path.startsWith('templates')
   const forbidden = vi.fn(() => { throw new Error('A Meta Bind side-effect API was called') })
   const settings: MetaBindSettings = {
     excludedFolders: ['templates'], buttonTemplates: [], enableJs: false,
@@ -100,6 +101,7 @@ export function fakeMetaBind(parseYaml: (source: string) => unknown = JSON.parse
           }
           const inputFieldType = name === 'toogle' || name === 'dateTim' || name === 'zzzzzz' ? 'invalid' : name
           const diagnostics: unknown[] = []
+          if (!noteExists(path)) diagnostics.push(diagnostic('ERROR', `Failed to parse bind target. Bind target file path '${path}' not found.`))
           if (inputFieldType === 'invalid') diagnostics.push(diagnostic('ERROR', 'Unknown field kind'))
           for (const [name, value] of parsedArgs) {
             if (!['option', 'minValue', 'maxValue', 'stepSize', 'onValue', 'offValue', 'defaultValue', 'optionSource', 'optionQuery'].includes(name)) {
@@ -130,6 +132,8 @@ export function fakeMetaBind(parseYaml: (source: string) => unknown = JSON.parse
           const expression = template.replace(/\\([\[\]])/g, '$1')
           let parts: (string | BindTarget)[] = []
           const diagnostics: unknown[] = []
+          if (!noteExists(path)) diagnostics.push(diagnostic('ERROR', `Failed to parse bind target. Bind target file path '${path}' not found.`))
+          if (type.split('(')[0] === 'progressBar') diagnostics.push(diagnostic('ERROR', "Encountered invalid identifier. Expected a view field type but received 'progressBar'."))
           try {
             let offset = 0
             for (const match of expression.matchAll(/\{([^}]+)\}/g)) {
@@ -188,12 +192,14 @@ export function fakeMetaBind(parseYaml: (source: string) => unknown = JSON.parse
       },
     },
   }
-  return { api, settings, manifest: { version: '1.5.1' }, forbidden }
+  return { api, settings, manifest: { version: '1.5.1' }, forbidden, setNoteExists: (exists: (path: string) => boolean) => { noteExists = exists } }
 }
 
 export function ports(overrides: Partial<BridgePorts> = {}, plugin = fakeMetaBind()): BridgePorts {
+  plugin.setNoteExists(overrides.noteExists ?? ((path) => path === PATH || path === OTHER || path.startsWith('templates')))
   return {
-    hostSupported: () => true, metaBind: () => ({ state: 'ready', version: '1.5.1', plugin }),
+    hostSupported: () => true, answerCheckSupported: () => false, metaBind: () => ({ state: 'ready', version: '1.5.1', plugin }),
+    anyNotePath: () => PATH,
     locale: () => 'en', noteExists: (path) => path === PATH || path.startsWith('templates'),
     findNotesByBasename: () => [],
     readNote: async () => inline('INPUT[toggle:done]'),

@@ -12,6 +12,10 @@ const registryOf = (app: unknown): PluginRegistry | undefined =>
   (app as { plugins?: PluginRegistry } | undefined)?.plugins
 
 export function hostSupport(app: unknown): HostSupport {
+  return contractSupport(app, HOST_CAPABILITIES_CONTRACT)
+}
+
+export function contractSupport(app: unknown, contract: string): HostSupport {
   const plugins = registryOf(app)?.plugins
   if (!plugins || typeof plugins !== 'object') return 'unknown'
   for (const instance of Object.values(plugins)) {
@@ -20,7 +24,7 @@ export function hostSupport(app: unknown): HostSupport {
     if (!descriptor || !('value' in descriptor)) continue
     const advertisement = descriptor.value as { protocol?: unknown; contracts?: unknown }
     if (advertisement?.protocol === 'agentinterop' && Array.isArray(advertisement.contracts) &&
-      advertisement.contracts.includes(HOST_CAPABILITIES_CONTRACT)) return 'supported'
+      advertisement.contracts.includes(contract)) return 'supported'
   }
   return 'not_found'
 }

@@ -1,0 +1,148 @@
+[
+  {
+    "scope": "contract",
+    "kind": "result",
+    "name": "valid-not-wrapped-in-text-fence",
+    "text": "```text\nINPUT[toggle:done]\n```",
+    "value": {
+      "version": 1,
+      "checked": 1,
+      "problems": [{ "line": 2, "code": "not_wrapped" }]
+    },
+    "expected": "valid"
+  },
+  {
+    "scope": "contract",
+    "kind": "result",
+    "name": "valid-no-problems",
+    "text": "`INPUT[toggle:done]`",
+    "value": { "version": 1, "checked": 1, "problems": [] },
+    "expected": "valid"
+  },
+  {
+    "scope": "contract",
+    "kind": "result",
+    "name": "valid-two-problems-same-line",
+    "text": "intro\n`VIEW[{a}]%` and `VIEW[{a}][progressBar:a]`",
+    "value": {
+      "version": 1,
+      "checked": 2,
+      "problems": [
+        { "line": 2, "code": "not_closed" },
+        { "line": 2, "code": "unknown_type" }
+      ]
+    },
+    "expected": "valid"
+  },
+  {
+    "scope": "contract",
+    "kind": "result",
+    "name": "valid-nothing-checked",
+    "text": "No fields here.",
+    "value": { "version": 1, "checked": 0, "problems": [] },
+    "expected": "valid"
+  },
+  {
+    "scope": "contract",
+    "kind": "result",
+    "name": "reject-free-text",
+    "text": "`VIEW[{a}]%`",
+    "value": {
+      "version": 1,
+      "checked": 1,
+      "problems": [
+        { "line": 1, "code": "not_closed", "message": "move % outside" }
+      ]
+    },
+    "expected": "reject"
+  },
+  {
+    "scope": "contract",
+    "kind": "result",
+    "name": "reject-unknown-code",
+    "text": "`VIEW[{a}]%`",
+    "value": {
+      "version": 1,
+      "checked": 1,
+      "problems": [{ "line": 1, "code": "syntax" }]
+    },
+    "expected": "reject"
+  },
+  {
+    "scope": "contract",
+    "kind": "result",
+    "name": "reject-line-out-of-range",
+    "text": "`VIEW[{a}]%`",
+    "value": {
+      "version": 1,
+      "checked": 1,
+      "problems": [{ "line": 2, "code": "not_closed" }]
+    },
+    "expected": "reject"
+  },
+  {
+    "scope": "contract",
+    "kind": "result",
+    "name": "reject-unsorted",
+    "text": "a\nb",
+    "value": {
+      "version": 1,
+      "checked": 2,
+      "problems": [
+        { "line": 2, "code": "parse_error" },
+        { "line": 1, "code": "parse_error" }
+      ]
+    },
+    "expected": "reject"
+  },
+  {
+    "scope": "contract",
+    "kind": "result",
+    "name": "reject-wrong-version",
+    "text": "a",
+    "value": { "version": 2, "checked": 0, "problems": [] },
+    "expected": "reject"
+  },
+  {
+    "scope": "contract",
+    "kind": "result",
+    "name": "reject-non-integer-checked",
+    "text": "a",
+    "value": { "version": 1, "checked": 1.5, "problems": [] },
+    "expected": "reject"
+  },
+  {
+    "scope": "contract",
+    "kind": "member",
+    "name": "valid-triggers",
+    "value": {
+      "version": 1,
+      "triggers": ["INPUT[", "VIEW[", "BUTTON[", "meta-bind"]
+    },
+    "expected": "valid"
+  },
+  {
+    "scope": "contract",
+    "kind": "member",
+    "name": "reject-duplicate-trigger",
+    "value": { "version": 1, "triggers": ["VIEW[", "VIEW["] },
+    "expected": "reject"
+  },
+  {
+    "scope": "contract",
+    "kind": "member",
+    "name": "reject-short-trigger",
+    "value": { "version": 1, "triggers": ["["] },
+    "expected": "reject"
+  },
+  {
+    "scope": "contract",
+    "kind": "member",
+    "name": "reject-too-many-triggers",
+    "value": {
+      "version": 1,
+      "triggers": ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "ii"]
+    },
+    "expected": "reject"
+  }
+]

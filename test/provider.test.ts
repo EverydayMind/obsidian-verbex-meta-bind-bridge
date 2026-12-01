@@ -548,3 +548,31 @@ describe('note_fields', () => {
     expect(await call(controller.signal)).toEqual({ code: 'DISPOSED', retryable: false })
   })
 })
+
+it('announces answer check member changes once without an event loop', async () => {
+  const contracts = ['host-capabilities-v1']
+  const verbex = { [HOST_ADVERTISEMENT]: { protocol: 'agentinterop', contracts } }
+  let listener = () => {}
+  const trigger = vi.fn(() => listener())
+  const app = {
+    vault: { getMarkdownFiles: () => [{ path: PATH }] },
+    plugins: { plugins: { verbex }, enabledPlugins: new Set(['verbex']) },
+    workspace: { on: vi.fn((_name: string, callback: () => void) => { listener = callback }), onLayoutReady: vi.fn(), trigger },
+  } as unknown as App
+  const manifest = { version: '0.1.0' } as PluginManifest
+  const bridge = Object.assign(new VerbexMetaBindBridge(app, manifest), { app, manifest, addSettingTab: vi.fn(), registerEvent: vi.fn() })
+  await bridge.onload()
+  const provider = Object.getOwnPropertyDescriptor(bridge, AGENT_CAPABILITY_PROVIDER)?.value
+  listener()
+  expect(trigger).not.toHaveBeenCalled()
+  contracts.push('answer-check-v1')
+  listener()
+  expect(provider.answerCheck).toBeDefined()
+  expect(trigger).toHaveBeenCalledTimes(1)
+  listener()
+  expect(trigger).toHaveBeenCalledTimes(1)
+  contracts.pop()
+  listener()
+  expect(provider.answerCheck).toBeUndefined()
+  expect(trigger).toHaveBeenCalledTimes(2)
+})
