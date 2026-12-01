@@ -92,6 +92,23 @@ function placeholder(declaration: Declaration): boolean {
   return false
 }
 
+// A sample often nests a meta-bind fence with the same backtick count, so the sample
+// ends while the inner fence is still open. Pasted, that block runs to the end, so
+// close it at the end of the sample (appending keeps every line number).
+function closeOpenFence(sample: string[]): string[] {
+  let marker: string | undefined
+  for (const line of sample) {
+    if (marker) {
+      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line)
+      if (close && close[1][0] === marker[0] && close[1].length >= marker.length) marker = undefined
+      continue
+    }
+    const open = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+    if (open && !(open[1][0] === '`' && open[2].includes('`'))) marker = open[1]
+  }
+  return marker ? [...sample, marker] : sample
+}
+
 function declarations(text: string): Declaration[] {
   const found = scanDeclarations(text)
   const lines = text.split('\n')
@@ -106,7 +123,7 @@ function declarations(text: string): Declaration[] {
     }
     // Samples to paste: text, markdown, md, or a fence without a language.
     if (!/^\s*(?:text|markdown|md)?\s*$/.test(open[2])) continue
-    found.push(...scanDeclarations(lines.slice(start, i).join('\n')).map((item) => ({
+    found.push(...scanDeclarations(closeOpenFence(lines.slice(start, i)).join('\n')).map((item) => ({
       ...item, line: item.line + start,
       problem: item.problem?.startsWith('Wrap the entire declaration') ? 'answer-check:not-wrapped' : item.problem,
     })))

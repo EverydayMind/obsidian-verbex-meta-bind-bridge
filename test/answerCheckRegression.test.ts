@@ -16,6 +16,11 @@ it('treats a fence without a language as a sample to paste', () => {
   expect(check(text)).toEqual({ version: 1, checked: 1, problems: [{ line: 2, code: 'not_wrapped' }] })
 })
 
+it('closes a meta-bind fence left open at the end of a sample', () => {
+  const text = ['```text', '- rate:', '```meta-bind', 'VIEW[{a}][math]%', '```', '```'].join('\n')
+  expect(check(text)).toEqual({ version: 1, checked: 1, problems: [{ line: 3, code: 'not_closed' }] })
+})
+
 it('distinguishes literal templates from placeholders', () => {
   const word = String.fromCodePoint(0xc2dd)
   const text = [`VIEW[${word}][text]`, 'VIEW[{x}][]', 'VIEW[{x}][:x]', `VIEW[${word}]`, `VIEW[${word}][${word}:x]`, `INPUT[${word}:x]`, 'INPUT[...]'].map(inline).join('\n')
