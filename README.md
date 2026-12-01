@@ -6,7 +6,7 @@ It is a small provider for the agentinterop protocol (v1). It has no commands, n
 
 ## Requirements
 
-- **Verbex 0.2.0 or later** (the first Verbex release that hosts Bridges; it advertises `host-capabilities-v1`). Without it the Bridge offers no tools and shows one notice per session when an older Verbex is enabled: "Verbex Meta Bind Bridge needs a newer Verbex." **Verbex 0.3.3 or later is recommended**: it shows Meta Bind syntax in chat answers as plain text (see Known limits).
+- **Verbex 0.2.0 or later** (the first Verbex release that hosts Bridges; it advertises `host-capabilities-v1`). Without it the Bridge offers no tools and shows one notice per session when an older Verbex is enabled: "Verbex Meta Bind Bridge needs a newer Verbex." **Verbex 0.4.1 or later is recommended**: it shows Meta Bind syntax in chat answers as plain text (0.3.3 or later, see Known limits) and checks the Meta Bind syntax a chat answer shows (see Checking chat answers).
 - The **Meta Bind** plugin (`obsidian-meta-bind-plugin`), enabled. Tested with Meta Bind 1.5.x. The Bridge calls Meta Bind's parsers (`inputFieldParser`, `viewFieldParser`, `jsViewFieldParser`, `buttonParser`) and `api.parseBindTarget`; it reads nothing else from Meta Bind except its settings.
 - Obsidian 1.8.7 or newer.
 
@@ -16,6 +16,7 @@ Approve the Bridge once in Verbex like any plugin tool.
 
 | You want to… | Example request | What the agent does |
 | --- | --- | --- |
+| Try Meta Bind for the first time | "Make me a Meta Bind sample." / "I'm new to Meta Bind, how does it work?" | Creates a small new sample note (not the note you have open), checks it with `note_fields`, and explains what Meta Bind does, where the fields show and what to try |
 | See what a note's fields are set to | "What do the fields in this note show? What percentage does the spend field display?" | `note_fields` on the note: stored values, allowed values, the computed VIEW value |
 | Add fields | "Add a status dropdown (todo, doing, done), a 0–100 progress slider and a due date picker to this note." | Drafts the Markdown, checks it with `note_fields` (`path` + `text`), inserts it with approval, checks again |
 | Fix fields that do not show | "The input fields in this note don't appear. Fix them." | `note_fields` lists every problem Meta Bind ignores silently, with a hint, then edits |
@@ -36,6 +37,15 @@ Approve the Bridge once in Verbex like any plugin tool.
 - **Buttons:** label, id and each action's effect. JavaScript actions say whether Meta Bind's JavaScript setting is on.
 
 Results name every note they read (`dev.agentinterop/evidencePaths`), so Verbex refuses the whole result when one of them is AI-private.
+
+## Checking chat answers
+
+With Verbex 0.4.1 or later, the Bridge also offers Verbex a host-only check (`answerCheck`, contract `answer-check-v1`; not a tool the agent calls). When a chat answer shows Meta Bind syntax, Verbex has Meta Bind's own parser check it before the answer is final:
+
+- It looks at inline code, `meta-bind` code blocks, and samples to paste (`text`, `markdown`, `md` or unlabeled code blocks, where a declaration without backticks does not render). Placeholders such as `INPUT[...]` are skipped, and bindings to other notes are not resolved.
+- It returns only line numbers and fixed codes (for example "trailing text", "block-only type used inline", "unknown field type"). Verbex writes the message the agent and you see.
+- If a declaration does not work, Verbex asks the agent once to fix the answer; if it still does not work, Verbex adds a note to the end of the answer listing those lines.
+- The check reads no note content and changes nothing. It does not catch values that fail only when computed (for example subtracting two dates).
 
 ## With Bases and Chart Hands
 

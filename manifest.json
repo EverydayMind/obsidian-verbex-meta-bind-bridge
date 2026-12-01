@@ -1,7 +1,7 @@
 {
   "id": "verbex-meta-bind-bridge",
   "name": "Verbex Meta Bind Bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.8.7",
   "description": "Lets the Verbex AI agent check Meta Bind fields with Meta Bind's own parser and read the values they show; it never writes notes or presses buttons.",
   "author": "everydaymind",
