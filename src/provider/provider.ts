@@ -69,21 +69,21 @@ export function createBridgeRuntime(ports: BridgePorts, version: string): Bridge
     async callTool(name, args, ctx): Promise<ToolResult> {
       if (disposed) return retry('DISPOSED', 'Verbex Meta Bind Bridge is shutting down. Wait for it to load again.')
       const [tool] = TOOL_NAMES
-      if (name !== tool) return retry('UNKNOWN_TOOL', 'This bridge offers note_fields.')
+      if (name !== tool) return errorResult('UNKNOWN_TOOL', 'This bridge offers note_fields.')
       let path = EXAMPLE_PATH
       let metaBindVersion: string | undefined
       try {
         checkCancelled(ctx?.signal)
-        if (!ports.hostSupported()) return retry('HOST_UNSUPPORTED', 'Update Verbex to use Verbex Meta Bind Bridge.')
+        if (!ports.hostSupported()) return errorResult('HOST_UNSUPPORTED', 'Update Verbex to use Verbex Meta Bind Bridge.')
         const input = noteFieldsArgs(args)
         path = input.path
         const resolved = resolveMetaBind(ports.metaBind(), tool)
         metaBindVersion = resolved.version
         if (!resolved.ok) {
           switch (resolved.problem) {
-            case 'disabled': return retry('METABIND_DISABLED', 'Enable Meta Bind in Settings → Community plugins.', path)
+            case 'disabled': return errorResult('METABIND_DISABLED', 'Enable Meta Bind in Settings → Community plugins.')
             case 'not_ready': return retry('METABIND_NOT_READY', 'Wait a few seconds for Meta Bind to finish starting.', path)
-            case 'api_missing': return retry('METABIND_API_UNAVAILABLE', 'This Meta Bind version lacks a required parser or settings. Use Meta Bind 1.5.x.', path)
+            case 'api_missing': return errorResult('METABIND_API_UNAVAILABLE', 'This Meta Bind version lacks a required parser or settings. Use Meta Bind 1.5.x.')
           }
         }
         const result = await noteFields(ports, resolved.parser, resolved.settings, input, ctx?.signal)
@@ -97,7 +97,7 @@ export function createBridgeRuntime(ports: BridgePorts, version: string): Bridge
         if (error instanceof NoteFieldsError) return errorResult(error.code, error.message, error.evidencePaths)
         if (error instanceof DeclarationShapeError) {
           const current = metaBindVersion ? ` (${metaBindVersion.slice(0, 48)})` : ''
-          return retry('METABIND_API_UNAVAILABLE', `This Meta Bind version${current} returns a different declaration shape; tested with 1.5.x. Use a compatible Meta Bind version.`, path)
+          return errorResult('METABIND_API_UNAVAILABLE', `This Meta Bind version${current} returns a different declaration shape; tested with 1.5.x. Use a compatible Meta Bind version.`)
         }
         return retry('INTERNAL', 'The bridge could not complete the inspection. Check that the note opens in Obsidian.', path)
       }

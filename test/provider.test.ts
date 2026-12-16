@@ -102,6 +102,31 @@ describe('host capability and availability', () => {
 })
 
 describe('note_fields', () => {
+  it('keeps retry examples only for recoverable provider failures and preserves successful results', async () => {
+    const normal = createBridgeRuntime(ports(), '0.1.0').provider
+    const success = await normal.callTool('note_fields', { path: PATH })
+    expect(success.isError).toBeUndefined()
+    expect(success.content[0].text).toContain('1 ok, 0 warnings, 0 errors.')
+    const unknown = await normal.callTool('other', { path: PATH })
+    const unsupported = await createBridgeRuntime(ports({ hostSupported: () => false }), '0.1.0').provider.callTool('note_fields', { path: PATH })
+    const disabled = await createBridgeRuntime(ports({ metaBind: () => ({ state: 'missing' }) }), '0.1.0').provider.callTool('note_fields', { path: PATH })
+    const plugin = fakeMetaBind()
+    Object.assign(plugin.api.mb.viewFieldParser, { fromString: undefined })
+    const unavailable = await createBridgeRuntime(ports({}, plugin), '0.1.0').provider.callTool('note_fields', { path: PATH })
+    for (const [result, code] of [[unknown, 'UNKNOWN_TOOL'], [unsupported, 'HOST_UNSUPPORTED'], [disabled, 'METABIND_DISABLED'], [unavailable, 'METABIND_API_UNAVAILABLE']] as const) {
+      expect(result._meta?.[META_ERROR]).toEqual({ code, retryable: false })
+      expect(result.content[0].text).not.toContain('Call note_fields(')
+    }
+    const pending = await createBridgeRuntime(ports({ metaBind: () => ({ state: 'not_ready' }) }), '0.1.0').provider.callTool('note_fields', { path: PATH })
+    const cancelled = await normal.callTool('note_fields', { path: PATH }, { signal: AbortSignal.abort() })
+    const internal = await createBridgeRuntime(ports({ readNote: async () => { throw new Error('failure') } }), '0.1.0').provider.callTool('note_fields', { path: PATH })
+    await normal.dispose()
+    const disposed = await normal.callTool('note_fields', { path: PATH })
+    for (const [result, code] of [[pending, 'METABIND_NOT_READY'], [cancelled, 'CANCELLED'], [internal, 'INTERNAL'], [disposed, 'DISPOSED']] as const) {
+      expect(result._meta?.[META_ERROR]).toMatchObject({ code })
+      expect(result.content[0].text).toContain('Call note_fields(')
+    }
+  })
   it.each(['note', 'text'])('reports misplaced fields as declaration errors in %s mode', async (mode) => {
     const markdown = [
       '---', 'status: INPUT[inlineSelect(option(진행)):status]', 'example: ' + inline('VIEW[{status}]'), '---',
@@ -115,7 +140,7 @@ describe('note_fields', () => {
     expect(result.isError).toBeUndefined()
     expect(body).toContain('1 ok, 0 warnings, 3 errors.')
     expect(body.match(/^L\d+ (?:error|ok) \w+/gm)).toEqual(['L2 error INPUT', 'L3 error VIEW', 'L5 error INPUT', 'L7 ok INPUT'])
-    const frontmatterError = '  error: Meta Bind does not render fields inside frontmatter, and this text replaces the property value itself. Keep the property value (for example status: 진행) and put the field in the note body.'
+    const frontmatterError = '  error: Meta Bind does not render fields inside frontmatter, and this text replaces the property value itself. Keep the property value (for example status: in progress) and put the field in the note body.'
     expect(body.match(/^  error:.*$/gm)).toEqual([
       frontmatterError, frontmatterError,
       '  error: Meta Bind renders an inline field only when the whole code span is the declaration (it must start with INPUT[, VIEW[ or BUTTON[ and end with ]). Remove the other text from the backticks; for a block field use a fenced code block: ```meta-bind on its own line, the declaration, then ```.',
@@ -529,6 +554,7 @@ describe('note_fields', () => {
     const result = await run(text, ports({}, plugin))
     expect(result._meta).toEqual({ [META_ERROR]: { code: 'METABIND_API_UNAVAILABLE', retryable: false } })
     expect(result.content[0].text).toContain('This Meta Bind version (1.5.1) returns a different declaration shape; tested with 1.5.x')
+    expect(result.content[0].text).not.toContain('Call note_fields(')
   })
 
   it('checks abort signals before and after a vault read and handles disposal', async () => {

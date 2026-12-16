@@ -155,9 +155,16 @@ export function evaluateMath(parts: ViewPart[]): MathResult {
       const value = typeof part.value === 'number' ? part.value : NUMERIC.test(text) ? Number(text) : NaN
       if (!Number.isFinite(value)) {
         const { target } = part
+        const missing = part.value == null || part.value === ''
+        const kind = Array.isArray(part.value) ? 'array' : typeof part.value
+        let preview: string
+        try { preview = JSON.stringify(part.value) ?? String(part.value) } catch { preview = '<unavailable>' }
+        if (preview.length > 80) preview = `${preview.slice(0, 77)}...`
         return {
           code: 'MISSING_VALUE',
-          text: `not computed: {${propertyPath(target)}} is not set in ${target.storagePath || target.storageType} (Meta Bind would show Infinity or an error)`,
+          text: missing
+            ? `not computed: {${propertyPath(target)}} is not set in ${target.storagePath || target.storageType} (Meta Bind would show Infinity or an error)`
+            : `not computed: {${propertyPath(target)}} in ${target.storagePath || target.storageType} is not numeric (stored ${kind}: ${preview}; Meta Bind would show Infinity or an error)`,
         }
       }
       tokens.push({ kind: 'number', value })

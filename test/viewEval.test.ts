@@ -20,12 +20,24 @@ describe('VIEW evaluation', () => {
     expect(evaluateMath([value('n', ' -2 '), '^2']).text).toBe('4')
     expect(evaluateMath([value('n', '2.5e1'), ' + 5']).text).toBe('30')
   })
-  it('reports missing and non-numeric values', () => {
-    for (const missing of [undefined, null, 'not a number', ' ', true]) {
+  it('reports missing values', () => {
+    for (const missing of [undefined, null, '']) {
       expect(evaluateMath([value('budget', missing), ' / 5'])).toEqual({
         code: 'MISSING_VALUE', text: 'not computed: {budget} is not set in Projects/Alpha.md (Meta Bind would show Infinity or an error)',
       })
     }
+  })
+  it('distinguishes non-numeric stored values and preserves zero calculations', () => {
+    for (const [stored, kind, preview] of [
+      ['2026-06-30', 'string', '"2026-06-30"'], ['hello', 'string', '"hello"'],
+      [['a', 'b'], 'array', '["a","b"]'], [' ', 'string', '" "'], [true, 'boolean', 'true'],
+    ] as const) {
+      expect(evaluateMath([value('budget', stored)])).toEqual({
+        code: 'MISSING_VALUE', text: `not computed: {budget} in Projects/Alpha.md is not numeric (stored ${kind}: ${preview}; Meta Bind would show Infinity or an error)`,
+      })
+    }
+    for (const zero of [0, '0']) expect(evaluateMath([value('budget', zero), ' + 5'])).toEqual({ code: 'VALUE', text: '5' })
+    expect(evaluateMath([value('budget', 'x'.repeat(100))]).text).toContain('...')
   })
   it.each(['2 km to miles', 'sin(1)', '2(1 + 3)', '"foo (" + 1', '[1, 2]', 'sqrt(-4)', '2 +'])('leaves %s uncomputed', (source) => {
     expect(evaluateMath([source])).toEqual({

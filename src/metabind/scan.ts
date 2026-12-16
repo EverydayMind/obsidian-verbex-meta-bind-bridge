@@ -148,7 +148,7 @@ export function scanDeclarations(markdown: string, draft = false): Declaration[]
         if (!match) continue
         declarations.push({
           line: number + 1, source, kind: match[1].toUpperCase() as Kind, inline: false,
-          problem: 'Meta Bind does not render fields inside frontmatter, and this text replaces the property value itself. Keep the property value (for example status: 진행) and put the field in the note body.',
+          problem: 'Meta Bind does not render fields inside frontmatter, and this text replaces the property value itself. Keep the property value (for example status: in progress) and put the field in the note body.',
         })
       }
       index = end + 1
