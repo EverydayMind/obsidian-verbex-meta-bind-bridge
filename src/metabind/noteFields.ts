@@ -87,10 +87,19 @@ function inputFacts(details: Extract<NonNullable<ParsedDeclaration['details']>, 
   const value = binding?.value
   const facts = [`Input type: ${type}.${binding ? '' : ' No bind target.'}`]
   if (binding) facts.push(binding.fact)
+  if (target && value === undefined) {
+    const similar = similarProperty(target, context.targets)
+    if (similar) facts.push(`Similar existing property: ${similar}.`)
+  }
   const options = args.filter((arg) => arg.name === 'option')
   const dynamic = args.filter((arg) => arg.name === 'optionQuery' || arg.name === 'optionSource')
   if (options.length) {
-    facts.push(`Allowed options: ${options.map((arg) => showValue(arg.value)).join(', ')}.`)
+    const values = options.map((arg) => showValue(arg.value))
+    let shown = values.length
+    if (`Allowed options: ${values.join(', ')}.`.length > 900) {
+      while (shown > 0 && `Allowed options: ${values.slice(0, shown).join(', ')}. (${values.length - shown} omitted)`.length > 900) shown--
+    }
+    facts.push(shown === values.length ? `Allowed options: ${values.join(', ')}.` : `Allowed options: ${values.slice(0, shown).join(', ')}. (${values.length - shown} omitted)`)
   }
   if (['select', 'inlineSelect'].includes(type) && !dynamic.length && value !== undefined && value !== null &&
     !options.some((arg) => arg.value === value)) diagnostics.push({ level: 'warning', effect: 'Meta Bind shows no option selected.' })
@@ -147,6 +156,7 @@ function inspect(declaration: ParsedDeclaration, context: Inspection): ReportEnt
         facts.push(`Display: ${evaluateText(parts, context.settings.viewFieldDisplayNullAsEmpty === true)}`)
         if (details.markdown) facts.push('Meta Bind renders this as Markdown.')
       }
+      if (details.type === 'link' || details.type === 'image') facts.push('Display omitted: link and image rendering is not evaluated by this bridge.')
       break
     }
     case 'js':
@@ -207,7 +217,7 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
         `- ${JSON.stringify(candidate)} → ${exampleCall(candidate, args.fromLine, draft ? SAME_TEXT : undefined)}`)
       throw new NoteFieldsError('NOT_FOUND', `Note ${JSON.stringify(path)} was not found. Use a matching note path:\n${calls.join('\n')}`, candidates)
     }
-    throw new NoteFieldsError('NOT_FOUND', 'Meta Bind checks bind targets against an existing note. Create the note first (it goes through approval), then call note_fields with path and text.')
+    throw new NoteFieldsError('NOT_FOUND', `Note ${JSON.stringify(path)} was not found. Meta Bind checks bind targets against an existing note. Create the note first (it goes through approval), then call note_fields with path and text.`)
   }
   const markdown = text ?? await ports.readNote(path)
   checkCancelled(signal)
@@ -222,6 +232,7 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     }
   }
   const parsed: ParsedDeclaration[] = []
+  let scanned = 0
   const buttonBlocks: ParsedDeclaration[] = []
   const buttonReferences = new Set<string>()
   const addButtonReferences = ({ details, diagnostics }: ParsedDeclaration) => {
@@ -230,6 +241,7 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     }
   }
   for (const declaration of scanDeclarations(markdown, draft)) {
+    scanned++
     checkCancelled(signal)
     const reportable = draft || declaration.line >= fromLine
     const buttonBlock = declaration.kind === 'button block'
@@ -276,5 +288,5 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     const warning = hiddenButtonWarning(id, buttonReferences, excluded, replaced)
     if (warning) entry.diagnostics.push(warning)
   }
-  return { text: report(path, entries, draft, excluded, fromLine), evidencePaths: [...evidence] }
+  return { text: report(path, entries, draft, excluded, fromLine, scanned, text === ''), evidencePaths: [...evidence] }
 }

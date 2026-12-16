@@ -13,10 +13,10 @@ export function reasonFor(resolved: Resolved, locale: Locale): string | undefine
     case 'not_ready': return ko ? 'Meta Bind가 아직 준비 중입니다' : 'Meta Bind is still starting'
     case 'api_missing': {
       const version = resolved.version ? ` (${resolved.version})` : ''
-      const name = resolved.missing?.[0] ?? 'Meta Bind'
+      const name = resolved.missing?.join(', ') ?? 'Meta Bind'
       const reason = ko ? `이 Meta Bind 판${version}에는 필요한 API(${name})가 없습니다`
         : `This Meta Bind version${version} lacks the required API (${name})`
-      return reason.length > 200 ? `${reason.slice(0, 197)}...` : reason
+      return reason
     }
   }
 }

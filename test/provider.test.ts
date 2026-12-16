@@ -168,7 +168,7 @@ describe('note_fields', () => {
       .toContain(`"${PATH}": 1 Meta Bind declarations — 1 ok, 0 warnings, 0 errors.`)
     const missing = await provider.callTool('note_fields', { path: 'Absent.md', text: inline('INPUT[toggle:done]') })
     expect(missing._meta?.[META_ERROR]).toEqual({ code: 'NOT_FOUND', retryable: false })
-    expect(missing.content[0].text).toBe('Meta Bind checks bind targets against an existing note. Create the note first (it goes through approval), then call note_fields with path and text.')
+    expect(missing.content[0].text).toBe('Note "Absent.md" was not found. Meta Bind checks bind targets against an existing note. Create the note first (it goes through approval), then call note_fields with path and text.')
   })
 
   it('offers up to five case-insensitive basename matches with calls and evidence', async () => {

@@ -1,7 +1,7 @@
 import type { AssetsDescriptor, ReadAssetResult } from '../../contracts/agentinterop/host-capabilities-v1/protocol'
 import type { AnswerCheckMember } from '../../contracts/agentinterop/answer-check-v1/protocol'
 import { checkAnswer } from '../metabind/answerCheck'
-import { checkCancelled, noteFields, noteFieldsArgs, NoteFieldsError, type NotePorts } from '../metabind/noteFields'
+import { checkCancelled, normalizeNotePath, noteFields, noteFieldsArgs, NoteFieldsError, type NotePorts } from '../metabind/noteFields'
 import { DeclarationShapeError } from '../metabind/parse'
 import { exampleCall } from '../metabind/report'
 import { describeAgentAssets, readAgentAsset } from './agentSkills'
@@ -94,7 +94,15 @@ export function createBridgeRuntime(ports: BridgePorts, version: string): Bridge
         if (ctx?.signal?.aborted || (error instanceof NoteFieldsError && error.code === 'CANCELLED')) {
           return retry('CANCELLED', 'The call was cancelled. Start a new call if needed.', path)
         }
-        if (error instanceof NoteFieldsError) return errorResult(error.code, error.message, error.evidencePaths)
+        if (error instanceof NoteFieldsError) {
+          if (error.code === 'INVALID_ARGUMENT' && typeof args === 'object' && args !== null && 'path' in args && typeof args.path === 'string' && !/\.[^/\\]+$/.test(args.path)) {
+            const candidate = normalizeNotePath(`${args.path}.md`)
+            if (candidate && !candidate.split('/').some((part) => part.startsWith('.')) && ports.noteExists(candidate)) {
+              return errorResult(error.code, `${error.message} Existing exact path: ${JSON.stringify(candidate)}. ${exampleCall(candidate)}.`, [candidate])
+            }
+          }
+          return errorResult(error.code, error.message, error.evidencePaths)
+        }
         if (error instanceof DeclarationShapeError) {
           const current = metaBindVersion ? ` (${metaBindVersion.slice(0, 48)})` : ''
           return errorResult('METABIND_API_UNAVAILABLE', `This Meta Bind version${current} returns a different declaration shape; tested with 1.5.x. Use a compatible Meta Bind version.`)

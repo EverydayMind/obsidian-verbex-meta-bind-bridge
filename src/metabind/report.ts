@@ -48,7 +48,7 @@ function problemLineList(lines: number[], limit: number): string {
   return ranges.join(', ')
 }
 
-export function report(path: string, allEntries: ReportEntry[], draft: boolean, excluded: boolean, fromLine: number): string {
+export function report(path: string, allEntries: ReportEntry[], draft: boolean, excluded: boolean, fromLine: number, scanned = allEntries.length, emptyText = false): string {
   const totals = { ok: 0, warning: 0, error: 0 }
   const problems = new Set<number>()
   for (const entry of allEntries) {
@@ -75,7 +75,7 @@ export function report(path: string, allEntries: ReportEntry[], draft: boolean, 
   const continuationText = draft ? SAME_TEXT : undefined
   const continuationBudget = 230 + exampleCall(path, Number.MAX_SAFE_INTEGER, CORRECTED_MARKDOWN).length
   const finalBudget = totals.warning || totals.error ? fix.length : 165
-  const contentBudget = BUDGET - 72 - Math.max(continuationBudget, finalBudget)
+  const contentBudget = BUDGET - (draft ? 72 : 200) - Math.max(continuationBudget, finalBudget)
   while (shown < entries.length) {
     const line = entries[shown].declaration.line
     let next = shown
@@ -124,12 +124,16 @@ export function report(path: string, allEntries: ReportEntry[], draft: boolean, 
     if (reducedDetails && !draft) {
       lines.push(omitted)
     } else if (totals.warning || totals.error) {
-      lines.push(fix)
+      lines.push(draft ? fix : 'The displayed declarations include warnings or errors.')
     } else if (draft) {
       lines.push(allEntries.some(({ runsOnRender }) => runsOnRender)
         ? 'The text is valid, but it contains a field that changes notes or runs JavaScript when shown. Tell the user before inserting it.'
-        : "The text is valid for this note. Insert it with the host's file edit tool; it goes through approval.")
+        : emptyText ? 'The text is valid for this note.' : "The text is valid for this note. Insert it with the host's file edit tool; it goes through approval.")
     }
+  }
+  if (!draft && (fromLine > 1 || shown < entries.length)) {
+    const displayed = shown ? `displayed declaration lines ${entries[0].declaration.line}–${entries[shown - 1].declaration.line}` : 'no declarations displayed'
+    lines[0] += ` Scanned the whole note: ${scanned} declarations; ${displayed} (from_line=${fromLine}).`
   }
   return lines.join('\n')
 }
