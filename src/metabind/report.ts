@@ -3,7 +3,7 @@ import type { Diagnostic, ParsedDeclaration } from './parse'
 const BUDGET = 10_000
 export const CORRECTED_MARKDOWN = '<corrected Markdown>'
 export const SAME_TEXT = '<the same text>'
-export type ReportEntry = { declaration: ParsedDeclaration; diagnostics: Diagnostic[]; facts: string[]; runsOnRender?: boolean }
+export type ReportEntry = { declaration: ParsedDeclaration; diagnostics: Diagnostic[]; facts: string[]; runsOnRender?: boolean; excludeFromFix?: boolean }
 
 function clip(text: string, max: number): string {
   const line = text.replace(/\r\n?|\n/g, '\\n')
@@ -20,7 +20,7 @@ function entryLines(entry: ReportEntry): string[] {
   return [
     `L${line} ${status(entry)} ${kind} ${clip(source, 120)}`.trimEnd(),
     ...entry.diagnostics.map(({ level, effect, cause, position }) =>
-      `  ${clip([`${level}: ${effect}`, cause, position].filter(Boolean).join(' · '), 300)}`),
+      `  ${clip([`${level}: ${effect}`, cause, position].filter(Boolean).join(' · '), 900)}`),
     ...entry.facts.map((fact) => `  ${clip(fact, 900)}`),
   ]
 }
@@ -54,7 +54,7 @@ export function report(path: string, allEntries: ReportEntry[], draft: boolean, 
   for (const entry of allEntries) {
     const level = status(entry)
     totals[level]++
-    if (draft && level !== 'ok') problems.add(entry.declaration.line)
+    if (draft && level !== 'ok' && !entry.excludeFromFix) problems.add(entry.declaration.line)
   }
   const entries = allEntries.filter(({ declaration }) => declaration.line >= fromLine)
   const scope = `${draft ? 'in the given text for ' : ''}${JSON.stringify(path)}`

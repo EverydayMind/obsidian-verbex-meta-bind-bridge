@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 import type { BindTarget, MetaBindSettings, RecordValue } from '../src/metabind/parse'
 import type { BridgePorts } from '../src/provider/provider'
+import { buttonActionDiagnostics } from '../src/metabind/buttonActionKeys'
 
 export const PATH = 'Projects/Alpha.md'
 export const OTHER = 'Projects/Beta.md'
@@ -172,6 +173,8 @@ export function fakeMetaBind(parseYaml: (source: string) => unknown = JSON.parse
       buttonParser: {
         fromString(source: string) {
           const raw = parseYaml(source) as RecordValue
+          const invalid = buttonActionDiagnostics(raw).some(({ effect }) => !effect.includes('has keys Meta Bind does not know') || effect.includes('This action has no'))
+          if (invalid) return { config: undefined, ...errors(diagnostic('ERROR', 'The validation for the button config failed')) }
           const clean = (action: RecordValue): RecordValue => Object.fromEntries(
             Object.entries(action).filter(([key]) => key !== 'extra' &&
               (action.type !== 'createNote' || !['template', 'templateFile', 'templatePath'].includes(key))),

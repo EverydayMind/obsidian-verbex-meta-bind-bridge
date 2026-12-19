@@ -7,6 +7,8 @@ import { describeTarget, propertyPath, showValue, similarProperty, storedValue, 
 import { evaluateMath, evaluateText, type ViewPart } from './viewEval'
 import { viewStaticCheck } from './viewStaticCheck'
 import { jsDependency } from './dependencies'
+import { nestedBlocks, yamlId } from './nestedBlocks'
+import { buttonActionDiagnostics } from './buttonActionKeys'
 
 export const MAX_EVIDENCE_PATHS = 150
 const EXAMPLE_PATH = 'Projects/Alpha.md'
@@ -63,6 +65,8 @@ type Inspection = {
   buttons: ReturnType<typeof buttonIndex>
   ports: ButtonPorts
   math?: unknown
+  invalidButtons: Map<string, number>
+  nestedIds: ReturnType<typeof nestedBlocks>['ids']
 }
 
 function valueFacts(target: BindTarget, context: Inspection, reference = false): { value: unknown; fact: string } {
@@ -182,6 +186,14 @@ function inspect(declaration: ParsedDeclaration, context: Inspection): ReportEnt
     }
     case 'group': {
       const group = describeGroup(details.ids, context.buttons, context.draft)
+      for (const diagnostic of group.diagnostics) {
+        const id = details.ids.find((candidate) => diagnostic.effect === `${JSON.stringify(candidate)}: Meta Bind shows 'Button ID not Found'.`)
+        if (!id) continue
+        const invalid = context.invalidButtons.get(id)
+        const nested = context.nestedIds.get(id)
+        if (invalid !== undefined) diagnostic.effect = `${JSON.stringify(id)}: the meta-bind-button block with this id (L${invalid}) is invalid, so Meta Bind shows 'Button ID not Found'. Fix L${invalid} first.`
+        else if (nested) diagnostic.effect += ` A meta-bind-button block with id ${JSON.stringify(id)} is only inside the ${nested.fence} fence at L${nested.line} (shown as text).`
+      }
       facts.push(...group.facts)
       diagnostics.push(...group.diagnostics)
       break
@@ -244,6 +256,8 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     }
   }
   const parsed: ParsedDeclaration[] = []
+  const nested = nestedBlocks(markdown, draft, ports.parseYaml)
+  const invalidButtons = new Map<string, number>()
   let scanned = 0
   const buttonBlocks: ParsedDeclaration[] = []
   const buttonReferences = new Set<string>()
@@ -259,6 +273,14 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     const buttonBlock = declaration.kind === 'button block'
     if (!reportable && !buttonBlock && (excluded || declaration.kind !== 'BUTTON' || declaration.problem)) continue
     const entry = parseDeclaration(declaration, path, parser, settings)
+    if (buttonBlock && !entry.details && entry.diagnostics.some(({ level }) => level === 'error')) {
+      const id = yamlId(declaration.source, ports.parseYaml)
+      if (id && !invalidButtons.has(id)) invalidButtons.set(id, declaration.line)
+      try {
+        const diagnostics = buttonActionDiagnostics(ports.parseYaml(declaration.source))
+        if (diagnostics.length) entry.diagnostics = diagnostics
+      } catch { /* Preserve the parser diagnostic for invalid YAML. */ }
+    }
     if (reportable) parsed.push(entry)
     if (buttonBlock) buttonBlocks.push(entry)
     if (!excluded) addButtonReferences(entry)
@@ -266,7 +288,7 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
   const buttons = buttonIndex(buttonBlocks, buttonTemplates)
   const frontmatter = new Map<string, unknown>()
   const context: Inspection = {
-    path, draft, settings, buttons, math,
+    path, draft, settings, buttons, math, invalidButtons, nestedIds: nested.ids,
     targets: (source) => {
       if (!frontmatter.has(source)) frontmatter.set(source, ports.frontmatter(source))
       return frontmatter.get(source)
@@ -300,5 +322,8 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     const warning = hiddenButtonWarning(id, buttonReferences, excluded, replaced)
     if (warning) entry.diagnostics.push(warning)
   }
+  entries.push(...nested.entries.filter(({ declaration }) => draft || declaration.line >= fromLine))
+  entries.sort((a, b) => a.declaration.line - b.declaration.line)
+  scanned += nested.entries.length
   return { text: report(path, entries, draft, excluded, fromLine, scanned, text === ''), evidencePaths: [...evidence] }
 }

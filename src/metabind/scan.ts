@@ -133,7 +133,8 @@ function stripQuote(line: string, limit = Infinity): { depth: number; content: s
   return { depth, content: line, column }
 }
 
-export function scanDeclarations(markdown: string, draft = false): Declaration[] {
+export type FenceVisit = { line: number; marker: string; info: string; body: string[] }
+export function scanDeclarations(markdown: string, draft = false, visitFence?: (fence: FenceVisit) => void): Declaration[] {
   const lines = markdown.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/)
   const declarations: Declaration[] = []
   let index = 0
@@ -201,6 +202,7 @@ export function scanDeclarations(markdown: string, draft = false): Declaration[]
       const kind = BLOCKS.get(info.trim().split(/\s/, 1)[0])
       const openingLine = ++index
       const body: string[] = []
+      const fenceBody: string[] = []
       while (index < lines.length) {
         const continuation = stripQuote(lines[index], quoteDepth)
         if (continuation.depth !== quoteDepth ||
@@ -213,8 +215,10 @@ export function scanDeclarations(markdown: string, draft = false): Declaration[]
           break
         }
         if (kind) body.push(stripIndent(content, contentColumn, indent.length))
+        if (visitFence && !kind) fenceBody.push(expandIndent(content, contentColumn))
         index++
       }
+      if (!kind && visitFence) visitFence({ line: openingLine, marker, info: info.trim(), body: fenceBody })
       if (kind) {
         const source = body.join('\n').trim()
         if (kind !== 'meta-bind') {
