@@ -233,8 +233,21 @@ export function checkCancelled(signal?: AbortSignal): void {
   if (signal?.aborted) throw new NoteFieldsError('CANCELLED', 'The call was cancelled.')
 }
 
-export async function noteFields(ports: NotePorts, parser: ParserPort, settings: MetaBindSettings, args: ReturnType<typeof noteFieldsArgs>, signal?: AbortSignal, math?: unknown) {
+export type NoteInspection = {
+  path: string
+  draft: boolean
+  fromLine: number
+  excluded: boolean
+  excludedBy?: string
+  scanned: number
+  emptyDraft: boolean
+  entries: ReportEntry[]
+  evidencePaths: string[]
+}
+
+export async function inspectNote(ports: NotePorts, parser: ParserPort, settings: MetaBindSettings, args: ReturnType<typeof noteFieldsArgs>, options?: { maxEvidencePaths?: number }, signal?: AbortSignal, math?: unknown): Promise<NoteInspection> {
   const { path, text, fromLine = 1 } = args
+  const maxEvidencePaths = options?.maxEvidencePaths ?? MAX_EVIDENCE_PATHS
   const draft = text !== undefined
   if (!ports.noteExists(path)) {
     const basename = path.slice(path.lastIndexOf('/') + 1, -3).toLowerCase()
@@ -250,11 +263,12 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
   checkCancelled(signal)
   const { excludedFolders = [], buttonTemplates = [] } = settings
   requireShape(Array.isArray(excludedFolders) && excludedFolders.every((folder) => typeof folder === 'string') && Array.isArray(buttonTemplates))
-  const excluded = excludedFolders.some((folder) => path.startsWith(folder))
+  const excludedBy = excludedFolders.find((folder) => path.startsWith(folder))
+  const excluded = excludedBy !== undefined
   const evidence = new Set([path])
   const addEvidence = (source: string) => {
     evidence.add(source)
-    if (evidence.size > MAX_EVIDENCE_PATHS) {
+    if (evidence.size > maxEvidencePaths) {
       throw new NoteFieldsError('SOURCE_LIMIT', `This result refers to more than 150 notes. Check a smaller Markdown excerpt with ${exampleCall(path, undefined, CORRECTED_MARKDOWN)}.`)
     }
   }
@@ -313,7 +327,7 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     if (candidate) {
       const temporary = new Set<string>()
       const inside = inspect(candidate, { ...context, ports: { ...context.ports, addEvidence: (source) => { temporary.add(source) } } })
-      entry.diagnostics.push(...transferTrailingDiagnostics(inside.diagnostics, temporary, evidence, MAX_EVIDENCE_PATHS, addEvidence))
+      entry.diagnostics.push(...transferTrailingDiagnostics(inside.diagnostics, temporary, evidence, maxEvidencePaths, addEvidence))
     }
     entries.push(entry)
     const { details, line } = declaration
@@ -340,5 +354,10 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
   entries.push(...nested.entries.filter(({ declaration }) => draft || declaration.line >= fromLine))
   entries.sort((a, b) => a.declaration.line - b.declaration.line)
   scanned += nested.entries.length
-  return { text: report(path, entries, draft, excluded, fromLine, scanned, text === ''), evidencePaths: [...evidence] }
+  return { path, draft, fromLine, excluded, excludedBy, scanned, emptyDraft: text === '', entries, evidencePaths: [...evidence] }
+}
+
+export async function noteFields(ports: NotePorts, parser: ParserPort, settings: MetaBindSettings, args: ReturnType<typeof noteFieldsArgs>, signal?: AbortSignal, math?: unknown) {
+  const { path, entries, draft, excluded, fromLine, scanned, emptyDraft, evidencePaths } = await inspectNote(ports, parser, settings, args, undefined, signal, math)
+  return { text: report(path, entries, draft, excluded, fromLine, scanned, emptyDraft), evidencePaths }
 }
