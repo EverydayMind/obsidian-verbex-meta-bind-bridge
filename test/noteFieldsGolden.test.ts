@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createBridgeRuntime } from '../src/provider/provider'
-import { fakeMetaBind, fence, inline, PATH, ports } from './fakeMetaBind'
+import { fakeMetaBind, fence, inline, OTHER, PATH, ports } from './fakeMetaBind'
 
 vi.mock('obsidian', async (importOriginal) => ({ ...await importOriginal<typeof import('obsidian')>(), parseYaml: JSON.parse }))
 
@@ -24,24 +24,34 @@ const full = [
 ].join('\n')
 const excluded = [inline('INPUT[toggle:done]'), inline('VIEW[{spent}][text]'), inline('VIEW[{spent}][math:total]'),
   inline('BUTTON[go]'), fence('meta-bind', 'INPUT[select(option(a)):status]'), button(), fence('meta-bind-js-view', '---\nreturn 1')].join('\n')
+const excludedMore = [
+  fence('meta-bind-embed', '[[Beta]]'),
+  inline('VIEW[{y}][math:x]'),
+  inline('VIEW[{x}][math:y]'),
+  fence('meta-bind', 'VIEW[{spent}][math:total]'),
+  inline('VIEW[({spent}][math]'),
+  inline('INPUT[inlineSelect(option(a)):status]'),
+  inline('INPUT[toogle:done]'),
+].join('\n')
 const pages = Array.from({ length: 90 }, () => inline('INPUT[text:status]')).join('\n')
 const makeEvidence = (count: number) => Array.from({ length: count }, (_, i) => inline(`VIEW[{Source ${i}#key}]`)).join('\n')
 const loop = [inline('VIEW[{y}][math:x]'), inline('VIEW[{x}][math:y]')].join('\n')
 const nested = ['````text', button(), '````', inline('BUTTON[go]')].join('\n')
 
-function provider(saved = '', settings?: 'missing' | 'not_ready') {
+function provider(saved = '', settings?: 'missing' | 'not_ready', resolveBeta = false) {
   const plugin = fakeMetaBind()
   plugin.settings.enableJs = true
   return createBridgeRuntime(ports({
     readNote: async () => saved,
     frontmatter: () => ({ done: true, progress: 50, status: 'example '.repeat(25), spent: 3200, budget: 5000, x: 1, y: 2 }),
     pluginLoaded: () => ({ version: '0.3.5' }),
+    ...(resolveBeta ? { noteExists: (path: string) => path === PATH || path === OTHER || path.startsWith('templates') } : {}),
     ...(settings ? { metaBind: () => ({ state: settings }) } : {}),
   }, plugin), '0.1.0').provider
 }
 
-async function capture(saved: string, args: unknown, settings?: 'missing' | 'not_ready') {
-  const result = await provider(saved, settings).callTool('note_fields', args) as Awaited<ReturnType<ReturnType<typeof provider>['callTool']>> & { structuredContent?: unknown }
+async function capture(saved: string, args: unknown, settings?: 'missing' | 'not_ready', resolveBeta = false) {
+  const result = await provider(saved, settings, resolveBeta).callTool('note_fields', args) as Awaited<ReturnType<ReturnType<typeof provider>['callTool']>> & { structuredContent?: unknown }
   return jsonValue({ text: result.content.map((item) => item.text), joinedText: result.content.map((item) => item.text).join(''), isError: result.isError, _meta: result._meta, structuredContent: result.structuredContent })
 }
 
@@ -54,6 +64,8 @@ const cases: Record<string, () => Promise<unknown>> = {
   'draft-hidden-button-saved-reference': () => capture(inline('BUTTON[go]'), { path: PATH, text: button() }),
   'draft-replaces-hidden-button': () => capture(button(), { path: PATH, text: [button(false), inline('BUTTON[go]')].join('\n') }),
   'excluded-folder': () => capture(excluded, { path: 'templates/Alpha.md' }),
+  'excluded-folder-more': () => capture(excludedMore, { path: 'templates/Alpha.md' }, undefined, true),
+  'excluded-folder-draft': () => capture('', { path: 'templates/Alpha.md', text: [excluded, excludedMore].join('\n') }, undefined, true),
   'multi-page-1': () => capture(pages, { path: PATH, text: pages }),
   'multi-page-2': async () => {
     const first = await provider(pages).callTool('note_fields', { path: PATH, text: pages })
