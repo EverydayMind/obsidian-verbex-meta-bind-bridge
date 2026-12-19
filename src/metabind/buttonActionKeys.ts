@@ -1,7 +1,7 @@
 import { record, type Diagnostic } from './parse'
 
 // Meta Bind 1.5.1 main.js, button action validators (X_ … lv, uv) and the button config validator (fv).
-const actions: Record<string, [string[], string[]]> = {
+export const actions: Record<string, [string[], string[]]> = {
   command: [['command'], []], js: [['file'], ['args']], open: [['link'], ['newTab']],
   input: [['str'], []], sleep: [['ms'], []],
   templaterCreateNote: [['templateFile'], ['folderPath', 'fileName', 'openNote', 'openIfAlreadyExists']],

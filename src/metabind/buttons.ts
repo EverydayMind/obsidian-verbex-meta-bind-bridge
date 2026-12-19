@@ -1,3 +1,4 @@
+import { DEPENDENCIES } from '../guide/facts'
 import { ignoredButtonKeyHint } from './hints'
 import { bindTarget, record, requireShape, thrownDiagnostic, type ButtonConfig, type Diagnostic, type ParsedDeclaration, type ParserPort, type RecordValue } from './parse'
 import { describeTarget } from './values'
@@ -77,7 +78,7 @@ function ignoredKeys(raw: unknown, config: RecordValue, actionType?: string, loa
   if (!record(raw)) return []
   const location = actionType ? `${/^[aeiou]/i.test(actionType) ? 'an' : 'a'} ${actionType} option` : 'a button option'
   return Object.keys(raw).filter((key) => !Object.hasOwn(config, key)).map((key) => ({
-    level: 'warning', effect: `key '${key}' is not ${location}; Meta Bind ignores it`, cause: ignoredButtonKeyHint(actionType, key, loaded && dependencyAvailable(loaded, 'templater-obsidian', '2.2.3')),
+    level: 'warning', effect: `key '${key}' is not ${location}; Meta Bind ignores it`, cause: ignoredButtonKeyHint(actionType, key, loaded && dependencyAvailable(loaded, 'templater-obsidian', DEPENDENCIES['templater-obsidian'].minimum)),
   }))
 }
 
@@ -90,8 +91,8 @@ function stringField(action: RecordValue, key: string): string {
 function describeAction(action: RecordValue, path: string, jsEnabled: boolean, ports: ButtonPorts, diagnostics: Diagnostic[]): string {
   const noJs = 'does nothing while Meta Bind JavaScript is off'
   if ((action.type === 'templaterCreateNote' || action.type === 'runTemplaterFile' || action.templater === true) &&
-    !dependencyAvailable(ports.pluginLoaded, 'templater-obsidian', '2.2.3')) diagnostics.push({
-    level: 'warning', effect: 'uses Templater, which is not loaded in this vault (Meta Bind needs Templater 2.2.3 or later) — this action fails when the button is pressed',
+    !dependencyAvailable(ports.pluginLoaded, 'templater-obsidian', DEPENDENCIES['templater-obsidian'].minimum)) diagnostics.push({
+    level: 'warning', effect: `uses Templater, which is not loaded in this vault (Meta Bind needs ${DEPENDENCIES['templater-obsidian'].name} ${DEPENDENCIES['templater-obsidian'].minimum} or later) — this action fails when the button is pressed`,
   })
   if (action.type === 'js' || action.type === 'inlineJS' || (action.type === 'updateMetadata' && action.evaluate === true)) {
     const warning = jsDependency(jsEnabled, ports.pluginLoaded)

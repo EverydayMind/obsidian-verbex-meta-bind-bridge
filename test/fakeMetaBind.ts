@@ -89,7 +89,12 @@ export function fakeMetaBind(parseYaml: (source: string) => unknown = JSON.parse
           const invalid = (error: unknown) => ({
             inputFieldType: 'invalid', argumentContainer: container, bindTarget: undefined, ...errors(error),
           })
-          const match = /^INPUT\[\s*([\p{L}_$][\p{L}\p{N}_$-]*)(?:\((.*)\))?\s*(?::(.+))?\]$/u.exec(source)
+          // INPUT[name][overrides] uses the input field template "name" from the settings, as Meta Bind does.
+          const templated = /^INPUT\[([^[\]():]+)\]\[(.*)\]$/.exec(source)
+          const templates = (settings as { inputFieldTemplates?: Array<{ name: string; declaration: string }> }).inputFieldTemplates
+          const template = templated ? templates?.find((t) => t.name === templated[1].trim()) : undefined
+          const expanded = template && templated ? `${template.declaration.slice(0, -1)}${templated[2]}]` : source
+          const match = /^INPUT\[\s*([\p{L}_$][\p{L}\p{N}_$-]*)(?:\((.*)\))?\s*(?::(.+))?\]$/u.exec(expanded)
           if (!match) return invalid(syntaxError('Expected INPUT'))
           const [, name, args = '', binding] = match
           let parsedArgs
@@ -105,7 +110,7 @@ export function fakeMetaBind(parseYaml: (source: string) => unknown = JSON.parse
           if (!noteExists(path)) diagnostics.push(diagnostic('ERROR', `Failed to parse bind target. Bind target file path '${path}' not found.`))
           if (inputFieldType === 'invalid') diagnostics.push(diagnostic('ERROR', 'Unknown field kind'))
           for (const [name, value] of parsedArgs) {
-            if (!['option', 'minValue', 'maxValue', 'stepSize', 'onValue', 'offValue', 'defaultValue', 'optionSource', 'optionQuery'].includes(name)) {
+            if (!['option', 'minValue', 'maxValue', 'stepSize', 'onValue', 'offValue', 'defaultValue', 'optionSource', 'optionQuery', 'placeholder'].includes(name)) {
               diagnostics.push(diagnostic('WARNING', `Expected an input field argument type but received '${name}'`))
             } else container.arguments.push(arg(name, value))
           }

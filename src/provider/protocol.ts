@@ -15,7 +15,7 @@ export const META_CODE_BLOCK_LANGUAGES = 'dev.agentinterop/codeBlockLanguages'
 export const META_ERROR = 'dev.agentinterop/error'
 export const META_EVIDENCE_PATHS = 'dev.agentinterop/evidencePaths'
 
-export const TOOL_NAMES = ['note_fields'] as const
+export const TOOL_NAMES = ['note_fields', 'meta_bind_guide'] as const
 export type ToolName = (typeof TOOL_NAMES)[number]
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 export type JsonObject = { [key: string]: Json }

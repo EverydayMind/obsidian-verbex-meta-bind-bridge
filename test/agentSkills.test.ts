@@ -30,10 +30,11 @@ describe('generated agent assets', () => {
       const body = text.slice(match[0].length)
       expect(generated.bodies[key]).toBe(body)
       expect(body).toContain('note_fields')
+      expect(body).toContain('meta_bind_guide')
       const asset = generated.assets.skills.find((item) => item.id === ID && item.locale === locale)!
       expect(asset.bodySha256).toBe(sha(body))
       expect(asset.bodyTokens).toBeLessThanOrEqual(4000)
-      expect(asset.frontmatter['preferred-tools']).toEqual(['plg__verbex-meta-bind-bridge__note_fields'])
+      expect(asset.frontmatter['preferred-tools']).toEqual(['plg__verbex-meta-bind-bridge__note_fields', 'plg__verbex-meta-bind-bridge__meta_bind_guide'])
       expect(asset.frontmatter['required-plugins']).toEqual([pluginManifest.id, 'obsidian-meta-bind-plugin'])
     }
   })

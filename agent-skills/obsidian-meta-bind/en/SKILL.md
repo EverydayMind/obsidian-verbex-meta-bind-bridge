@@ -6,10 +6,15 @@ applies_to: [markdown]
 tools: [update_frontmatter]
 preferred-tools:
   - plg__verbex-meta-bind-bridge__note_fields
+  - plg__verbex-meta-bind-bridge__meta_bind_guide
 required-plugins: [verbex-meta-bind-bridge, obsidian-meta-bind-plugin]
 ---
 
 Apply this skill when the user wants Meta Bind fields in a note (input fields, view fields, buttons), asks what such fields show or do, or wants to change a value that a field shows.
+
+Do not answer questions about how to use Meta Bind itself (syntax, arguments, bind targets, view fields, button actions, templates, JavaScript, settings, why a field does not appear) from memory, even when the question only asks whether something can be done. First call `meta_bind_guide` to check the relevant syntax and this vault's Meta Bind setup, then answer from those facts. Say when an installation state or behaviour could not be confirmed. Check a specific note or draft with `note_fields`.
+
+Besides input fields, view fields and buttons, Meta Bind has input field templates and button templates (saved by name in its settings), JS views (`meta-bind-js-view` — like `js` and `inlineJS` button actions and `evaluate: true`, they need JS Engine and Meta Bind's JavaScript setting), embeds (`meta-bind-embed`) and temporary storage (`memory^`, `globalMemory^`). A math VIEW is not JavaScript. A `toggle` is not limited to true/false: `onValue` and `offValue` set the values it stores when on and off. Each input type has its own arguments; when unsure whether one exists, check with `meta_bind_guide` (`inputs`).
 
 ## What Meta Bind is
 
@@ -27,9 +32,11 @@ Meta Bind turns small declarations inside a note into live controls. Every value
 - `{"path": "<note>", "text": "<markdown>"}` checks Markdown you plan to put into that note, before you write it.
 - When a result is cut, call again with `from_line` as the result says.
 
+`meta_bind_guide` returns how to use Meta Bind, by topic, with this vault's Meta Bind setup and examples checked with the installed parser. It does not read notes.
+
 ## First-time users and sample requests
 
-When the user wants to try Meta Bind for the first time ("make me a sample", "how do I use it?"):
+When the user only asks how to use it ("how do I use it?"), answer with `meta_bind_guide` and only offer a sample note. When the user wants to try Meta Bind ("make me a sample"):
 
 1. Do not change the note that is open (a daily note, for example). Create a new note `Meta Bind sample.md` (in the folder the vault conventions suggest, if any) as one file with frontmatter and body; it goes through approval. Change the open note only when the user asks for it.
 2. Keep the sample small: 2–3 properties, 2–3 inline inputs (`inlineSelect`, `slider`, `toggle`, `date`) and one `VIEW` that shows their value. Leave out VIEWs with a `math:` write target, date arithmetic, buttons and JavaScript.
@@ -64,16 +71,7 @@ This rule is for chat answers only. Declarations that must work in a note, and t
 
 Inline fields go inside backticks, whole: `` `INPUT[toggle:done]` ``. Text such as `%` goes outside the backticks.
 
-| Input type | Inline | Main arguments | Stores |
-| --- | --- | --- | --- |
-| `toggle` | yes | `onValue(x)`, `offValue(y)` | true/false (or the on/off values) |
-| `slider` | yes | `minValue(0)`, `maxValue(100)`, `stepSize(5)`, `addLabels` | number |
-| `number`, `text`, `textArea` | yes | `placeholder(...)` | number / text |
-| `inlineSelect` | yes | `option(value)` or `option(value, label)` for each choice | one value |
-| `select`, `multiSelect` | **block only** | `option(...)` | one value / list |
-| `date`, `datePicker`, `time` | yes | | date text |
-| `inlineList` | yes | | list |
-| `list`, `progressBar`, `editor` | **block only** | | list / number / text |
+Inputs that can be written inline: `toggle`, `slider`, `number`, `text`, `textArea`, `inlineSelect`, `date`, `datePicker`, `time`, `dateTime`, `suggester`, `inlineList`, `inlineListSuggester`. **Block only**: `select`, `multiSelect`, `list`, `listSuggester`, `progressBar`, `editor`, `imageListSuggester`.
 
 - Block only means a ```` ```meta-bind ```` code block that holds exactly one declaration. Put the fences on their own lines (do not imitate a block with inline code):
 
@@ -86,20 +84,10 @@ INPUT[select(option(todo), option(doing), option(done)):status]
 - Fields go in the note **body**. A declaration in a frontmatter value is not rendered and only breaks the property value; keep the value as it is (`status: doing`).
 - Put only the declaration inside the backticks. `Status INPUT[...]` with other text before it is not rendered.
 - Bind targets: `property`, `nested.property`, `Other Note#property` (another note, found like a link), `memory^name` (temporary, not saved).
-- VIEW: `{property}` and `{Other Note#property}` inside the expression. Types `math` (default), `text`, `link`, `image`. `VIEW[...][math:property]` **writes** the result to `property` every time the note is shown.
+- VIEW: `{property}` and `{Other Note#property}` inside the expression. `VIEW[...][math:property]` **writes** the result to `property` every time the note is shown.
 - Buttons (as shown in chat; in a note, leave out the outer `text` fence):
 
 ````text
-```meta-bind-button
-label: New meeting
-style: primary
-id: new-meeting
-hidden: true
-actions:
-  - type: createNote
-    folderPath: Meetings
-    fileName: New meeting
-```
 ```meta-bind-button
 label: Mark done
 style: default
@@ -115,12 +103,12 @@ actions:
     evaluate: false
     value: true
 ```
-`BUTTON[new-meeting, mark-done]`
+`BUTTON[mark-done]`
 ````
 
 One `updateMetadata` action changes one property. It needs `bindTarget`, `evaluate` (`false` to write the value as it is) and `value`. For two properties, use two actions.
 
-`label` and `style` (default, primary, destructive, plain) are required. Action types: `command`, `js`, `inlineJS`, `open`, `input`, `sleep`, `createNote`, `templaterCreateNote`, `runTemplaterFile`, `updateMetadata`, `replaceInNote`, `replaceSelf`, `regexpReplaceInNote`, `insertIntoNote`.
+`label` and `style` (default, primary, destructive, plain) are required. `meta_bind_guide` (`buttons`) lists the action types and their keys.
 
 ## Traps
 
@@ -128,7 +116,6 @@ One `updateMetadata` action changes one property. It needs `bindTarget`, `evalua
 - Ranges are `minValue`, `maxValue`, `stepSize`. `min(0)` is ignored.
 - `createNote` takes no template. Unknown keys such as `template:` are dropped silently. `templaterCreateNote` (`templateFile`) creates from a template and works only in a vault where the Templater plugin is on. When `note_fields` says Templater is missing, tell the user and offer `createNote` without a template, or Verbex `create_from_template` (through approval).
 - `hidden: true` hides the button block itself. The button then shows only where a `` `BUTTON[id]` `` line in the same note names its id; add the id to that line, or leave `hidden` out.
-- `js`, `inlineJS`, JS view fields and `updateMetadata` with `evaluate: true` need the JS Engine plugin and Meta Bind's JavaScript setting (off by default).
 - Choice values must match the values the notes really use. Check them with `find_by_property` (`fields` shows the value distribution).
 - There is no `BIND[...]` syntax and no Meta Bind callout. Use only the forms above.
 

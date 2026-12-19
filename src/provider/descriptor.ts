@@ -1,3 +1,4 @@
+import { TOPICS } from '../guide/content'
 import { META_SAVED_NOTE_TRIGGERS } from '../../contracts/agentinterop/saved-note-hint-v1/protocol'
 import {
   META_CODE_BLOCK_LANGUAGES, META_EFFECT, META_GROUP, META_KEYWORDS, META_MAX_RESULT_CHARS,
@@ -38,6 +39,11 @@ export function buildTools(hostAdvertises: boolean, savedNoteHintSupported = fal
       ...(hostAdvertises ? { [META_CODE_BLOCK_LANGUAGES]: [...CODE_BLOCK_LANGUAGES] } : {}),
       ...(hostAdvertises && savedNoteHintSupported ? { [META_SAVED_NOTE_TRIGGERS]: ['INPUT[', 'VIEW[', 'BUTTON[', '```meta-bind'] } : {}),
     },
+  }, {
+    name: 'meta_bind_guide',
+    description: `Call this before answering any question about how Meta Bind itself works, including whether something can be done \u2014 general usage and this vault's Meta Bind setup (version, JavaScript setting, Templater, Dataview, JS Engine) \u2014 instead of answering from memory. To check a specific note or draft, use note_fields; to change a note, use the usual edit tools. Topics: overview, inputs, bind_targets (which property a field reads and writes, other notes, names with spaces, temporary storage), views, buttons, templates (input and button templates, embeds), javascript, settings, troubleshooting (why a field does not appear). Give name to look up one input type, argument, view type, button action or setting, for example {"topic":"inputs","name":"suggester"}. Examples are text; each is marked with whether the installed Meta Bind parser accepted it. Read-only; it does not read notes.`,
+    inputSchema: { type: 'object', additionalProperties: false, required: ['topic'], properties: { topic: { type: 'string', enum: [...TOPICS] }, name: { type: 'string', maxLength: 64, description: 'One input type, argument, button action or setting name, for example slider, optionQuery, updateMetadata, excludedFolders.', minLength: 1 } } },
+    _meta: { [META_EFFECT]: 'read', [META_GROUP]: 'core', [META_KEYWORDS]: [...KEYWORDS], [META_MAX_RESULT_CHARS]: 6_000 },
   }]
 }
 

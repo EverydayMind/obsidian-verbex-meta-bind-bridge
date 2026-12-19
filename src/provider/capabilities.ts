@@ -2,8 +2,7 @@ import { record, type MetaBindSettings, type ParserPort } from '../metabind/pars
 import type { MetaBindStatus } from './hostSupport'
 import type { ToolName } from './protocol'
 
-export const REQUIRED_API = {
-  note_fields: {
+const NOTE_FIELDS_API = {
     parseBindTarget: 'api.parseBindTarget',
     input: 'api.mb.inputFieldParser.fromStringAndValidate',
     viewSyntax: 'api.mb.viewFieldParser.fromString',
@@ -11,8 +10,8 @@ export const REQUIRED_API = {
     jsView: 'api.mb.jsViewFieldParser.fromStringAndValidate',
     button: 'api.mb.buttonParser.fromString',
     buttonGroup: 'api.mb.buttonParser.fromGroupString',
-  },
-} satisfies Record<ToolName, Record<keyof ParserPort, string>>
+}
+export const REQUIRED_API = { note_fields: NOTE_FIELDS_API, meta_bind_guide: NOTE_FIELDS_API } satisfies Record<ToolName, Record<keyof ParserPort, string>>
 
 export type Resolved =
   | { ok: true; parser: ParserPort; settings: MetaBindSettings; version?: string; math?: unknown }

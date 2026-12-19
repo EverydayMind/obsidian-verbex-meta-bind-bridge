@@ -44,7 +44,7 @@ describe('host-capabilities-v1 contract copy', () => {
     expect(fixture?.value).toBeDefined()
     expect(buildToolAvailability(() => ({ state: 'ready', plugin: fakeMetaBind() }), () => 'en')).toEqual(fixture?.value)
     const hidden = buildToolAvailability(() => ({ state: 'missing' }), () => 'en')
-    expect(hidden).toEqual({ version: 1, unavailable: [{ name: 'note_fields', reason: 'Meta Bind is turned off' }] })
+    expect(hidden).toEqual({ version: 1, unavailable: ['note_fields', 'meta_bind_guide'].map(name => ({ name, reason: 'Meta Bind is turned off' })) })
   })
 })
 

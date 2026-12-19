@@ -6,10 +6,15 @@ applies_to: [markdown]
 tools: [update_frontmatter]
 preferred-tools:
   - plg__verbex-meta-bind-bridge__note_fields
+  - plg__verbex-meta-bind-bridge__meta_bind_guide
 required-plugins: [verbex-meta-bind-bridge, obsidian-meta-bind-plugin]
 ---
 
 사용자가 노트에 Meta Bind 필드(입력 필드·보기 필드·버튼)를 넣으려 하거나, 그런 필드가 무엇을 보여 주고 하는지 묻거나, 필드가 보여 주는 값을 바꾸려 할 때 이 Skill을 쓴다.
+
+Meta Bind 자체의 사용법(문법·인자·바인드 대상·보기·버튼 동작·템플릿·JavaScript·설정·필드가 안 보이는 까닭)을 묻는 질문에는, "할 수 있어?"·"돼?"처럼 되는지만 묻더라도, 기억으로 답하지 않는다. 먼저 `meta_bind_guide`를 불러 관련 문법과 이 볼트의 Meta Bind 상태를 확인하고, 그 사실을 바탕으로 답한다. 확인하지 못한 설치 상태·동작은 확실하지 않다고 말한다. 특정 노트나 초안은 `note_fields`로 검사한다.
+
+Meta Bind에는 입력·보기 필드와 버튼 말고도 입력 필드 템플릿·버튼 템플릿(설정에 이름으로 저장), JS 보기(`meta-bind-js-view` — `js`·`inlineJS` 버튼 동작, `evaluate: true`처럼 JS Engine과 Meta Bind의 JavaScript 설정이 필요), 임베드(`meta-bind-embed`), 임시 저장(`memory^`·`globalMemory^`)이 있다. math VIEW는 JavaScript가 아니다. `toggle`도 true/false만이 아니라 `onValue`·`offValue`로 켜고 끈 값을 정한다. 입력 종류마다 인자가 따로 있으니 되는지 모르는 인자는 `meta_bind_guide`(`inputs`)로 확인한다.
 
 ## Meta Bind란
 
@@ -27,9 +32,11 @@ Meta Bind는 노트 안의 짧은 선언을 살아 있는 조작부로 바꾼다
 - `{"path": "<노트>", "text": "<Markdown>"}`: 그 노트에 넣을 Markdown을 쓰기 전에 검사한다.
 - 결과가 잘리면 결과가 알려 준 `from_line`으로 다시 부른다.
 
+`meta_bind_guide`는 Meta Bind 사용법을 주제별로 돌려준다 — 이 볼트의 Meta Bind 상태와 설치된 파서로 검사한 예를 함께. 노트를 읽지 않는다.
+
 ## 처음 쓰는 사람·샘플 요청
 
-"샘플 만들어 줘", "어떻게 써?"처럼 Meta Bind를 처음 써 보려는 요청이면:
+"어떻게 써?"처럼 사용법만 물으면 `meta_bind_guide`로 답하고 샘플 노트는 권하기만 한다. "샘플 만들어 줘"처럼 직접 써 보려는 요청이면:
 
 1. 지금 열린 노트(일일 노트 등)를 고치지 않는다. 새 노트 `Meta Bind 샘플.md`(볼트 관행에 맞는 폴더가 있으면 그 폴더)를 frontmatter와 본문이 함께 든 한 파일로 만든다 — 승인을 거친다. 사용자가 열린 노트에 넣으라고 했을 때만 그 노트를 고친다.
 2. 샘플은 작게: 속성 2~3개, 인라인 입력 2~3개(`inlineSelect`·`slider`·`toggle`·`date` 중), 그 값을 보이는 `VIEW` 하나. `math:` 쓰기 대상 VIEW, 날짜 계산, 버튼, JavaScript는 넣지 않는다.
@@ -64,16 +71,7 @@ Verbex는 Meta Bind 버튼을 누를 수 없다. 눌렀다고 말하지 않는�
 
 인라인 필드는 백틱 안에 통째로 쓴다: `` `INPUT[toggle:done]` ``. `%` 같은 글자는 백틱 밖에 둔다.
 
-| 입력 종류 | 인라인 | 주요 인자 | 저장 값 |
-| --- | --- | --- | --- |
-| `toggle` | 됨 | `onValue(x)`, `offValue(y)` | true/false(또는 지정 값) |
-| `slider` | 됨 | `minValue(0)`, `maxValue(100)`, `stepSize(5)`, `addLabels` | 수 |
-| `number`, `text`, `textArea` | 됨 | `placeholder(...)` | 수 / 글 |
-| `inlineSelect` | 됨 | 선택지마다 `option(값)` 또는 `option(값, 이름)` | 값 하나 |
-| `select`, `multiSelect` | **블록만** | `option(...)` | 값 하나 / 목록 |
-| `date`, `datePicker`, `time` | 됨 | | 날짜 글 |
-| `inlineList` | 됨 | | 목록 |
-| `list`, `progressBar`, `editor` | **블록만** | | 목록 / 수 / 글 |
+인라인으로 쓸 수 있는 입력: `toggle`·`slider`·`number`·`text`·`textArea`·`inlineSelect`·`date`·`datePicker`·`time`·`dateTime`·`suggester`·`inlineList`·`inlineListSuggester`. **블록만**: `select`·`multiSelect`·`list`·`listSuggester`·`progressBar`·`editor`·`imageListSuggester`.
 
 - 블록만: 선언 하나만 든 ```` ```meta-bind ```` 코드 블록. 펜스는 따로 줄에 쓴다(인라인 코드로 흉내 내지 않는다):
 
@@ -86,20 +84,10 @@ INPUT[select(option(계획), option(진행), option(완료)):status]
 - 필드는 노트 **본문**에 쓴다. frontmatter 값 자리에 선언을 쓰면 그려지지 않고 속성 값만 망가진다 — 속성 값은 그대로 둔다(`status: 진행`).
 - 백틱 안에는 선언만 둔다. `상태 INPUT[...]`처럼 앞에 다른 글을 넣으면 그려지지 않는다.
 - 묶는 대상: `속성`, `중첩.속성`, `다른 노트#속성`(링크처럼 찾음), `memory^이름`(임시, 저장 안 됨).
-- VIEW: 식 안에 `{속성}`·`{다른 노트#속성}`. 종류 `math`(기본)·`text`·`link`·`image`. `VIEW[...][math:속성]`은 노트가 보일 때마다 결과를 그 속성에 **쓴다**.
+- VIEW: 식 안에 `{속성}`·`{다른 노트#속성}`. `VIEW[...][math:속성]`은 노트가 보일 때마다 결과를 그 속성에 **쓴다**.
 - 버튼(채팅에 보일 때의 모양 — 노트에는 바깥 `text` 펜스 없이 넣는다):
 
 ````text
-```meta-bind-button
-label: 새 회의록
-style: primary
-id: new-meeting
-hidden: true
-actions:
-  - type: createNote
-    folderPath: Meetings
-    fileName: 새 회의록
-```
 ```meta-bind-button
 label: 완료로
 style: default
@@ -115,12 +103,12 @@ actions:
     evaluate: false
     value: true
 ```
-`BUTTON[new-meeting, mark-done]`
+`BUTTON[mark-done]`
 ````
 
 `updateMetadata` 동작 하나는 속성 하나를 바꾼다. `bindTarget`·`evaluate`(값을 그대로 쓰면 `false`)·`value`가 모두 있어야 한다. 속성 둘이면 동작 둘을 쓴다.
 
-`label`과 `style`(default·primary·destructive·plain)은 꼭 있어야 한다. 동작 종류: `command`, `js`, `inlineJS`, `open`, `input`, `sleep`, `createNote`, `templaterCreateNote`, `runTemplaterFile`, `updateMetadata`, `replaceInNote`, `replaceSelf`, `regexpReplaceInNote`, `insertIntoNote`.
+`label`과 `style`(default·primary·destructive·plain)은 꼭 있어야 한다. 동작 종류와 키는 `meta_bind_guide`(`buttons`)가 알려 준다.
 
 ## 함정
 
@@ -128,7 +116,6 @@ actions:
 - 범위는 `minValue`·`maxValue`·`stepSize`다. `min(0)`은 무시된다.
 - `createNote`는 템플릿을 받지 않는다. `template:` 같은 모르는 키는 조용히 버려진다. 템플릿으로 만드는 `templaterCreateNote`(`templateFile`)는 Templater 플러그인이 켜진 볼트에서만 작동한다. `note_fields`가 Templater가 없다고 하면 사용자에게 알리고, 템플릿 없는 `createNote`나 Verbex의 `create_from_template`(승인을 거침)을 제안한다.
 - `hidden: true`는 버튼 블록 자체를 숨긴다. 그러면 버튼은 같은 노트의 `` `BUTTON[id]` `` 줄이 그 id를 적은 곳에만 보인다. 그 줄에 id를 더하거나 `hidden`을 뺀다.
-- `js`·`inlineJS`·JS 보기 필드·`evaluate: true`인 `updateMetadata`는 JS Engine 플러그인과 Meta Bind의 JavaScript 설정(기본 꺼짐)이 필요하다.
 - 선택지 값은 노트들이 실제로 쓰는 값과 같아야 한다. `find_by_property`로 확인한다(`fields`가 값 분포를 보인다).
 - `BIND[...]` 문법이나 Meta Bind 콜아웃은 없다. 위의 모양만 쓴다.
 

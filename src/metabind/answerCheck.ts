@@ -51,7 +51,7 @@ function viewBoundary(source: string): number | undefined {
   return undefined
 }
 
-function normalize(declaration: Declaration): Declaration {
+export function normalize(declaration: Declaration): Declaration {
   let { source } = declaration
   if (declaration.kind === 'INPUT' && source.endsWith(']')) {
     const body = source.slice(6, -1)

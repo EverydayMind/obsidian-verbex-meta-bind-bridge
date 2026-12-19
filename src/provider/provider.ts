@@ -1,3 +1,8 @@
+import { guideArgs } from '../guide/args'
+import { CONTENT } from '../guide/content'
+import { readGuideEnvironment } from '../guide/environment'
+import { checkExample } from '../guide/examples'
+import { renderGuide, type Verdicts } from '../guide/render'
 import type { AssetsDescriptor, ReadAssetResult } from '../../contracts/agentinterop/host-capabilities-v1/protocol'
 import type { AnswerCheckMember } from '../../contracts/agentinterop/answer-check-v1/protocol'
 import { checkAnswer } from '../metabind/answerCheck'
@@ -51,6 +56,7 @@ function errorResult(code: string, message: string, evidencePaths?: string[]): T
 
 const retry = (code: string, message: string, path = EXAMPLE_PATH): ToolResult =>
   errorResult(code, `${message} Call ${exampleCall(path)}.`)
+const retryGuide = (code: string, message: string): ToolResult => errorResult(code, `${message} Then call meta_bind_guide again.`)
 
 export function createBridgeRuntime(ports: BridgePorts, version: string): BridgeRuntime {
   let disposed = false
@@ -68,14 +74,31 @@ export function createBridgeRuntime(ports: BridgePorts, version: string): Bridge
       return buildDescriptor(version, syncHostMembers(), ports.savedNoteHintSupported())
     },
     async callTool(name, args, ctx): Promise<ToolResult> {
-      if (disposed) return retry('DISPOSED', 'Verbex Meta Bind Bridge is shutting down. Wait for it to load again.')
+      const guide = name === 'meta_bind_guide'
+      if (disposed) return guide ? retryGuide('DISPOSED', 'Verbex Meta Bind Bridge is shutting down. Wait for it to load again.')
+        : retry('DISPOSED', 'Verbex Meta Bind Bridge is shutting down. Wait for it to load again.')
       const [tool] = TOOL_NAMES
-      if (name !== tool) return errorResult('UNKNOWN_TOOL', 'This bridge offers note_fields.')
+      if (!TOOL_NAMES.includes(name as typeof TOOL_NAMES[number])) return errorResult('UNKNOWN_TOOL', 'This bridge offers note_fields and meta_bind_guide.')
       let path = EXAMPLE_PATH
       let metaBindVersion: string | undefined
       try {
         checkCancelled(ctx?.signal)
         if (!ports.hostSupported()) return errorResult('HOST_UNSUPPORTED', 'Update Verbex to use Verbex Meta Bind Bridge.')
+        if (guide) {
+          const input = guideArgs(args)
+          const resolved = resolveMetaBind(ports.metaBind(), 'meta_bind_guide')
+          if (!resolved.ok) {
+            if (resolved.problem === 'disabled') return errorResult('METABIND_DISABLED', 'Enable Meta Bind in Settings \u2192 Community plugins.')
+            if (resolved.problem === 'not_ready') return retryGuide('METABIND_NOT_READY', 'Wait a few seconds for Meta Bind to finish starting.')
+            return errorResult('METABIND_API_UNAVAILABLE', 'This Meta Bind version lacks a required parser or settings. Use Meta Bind 1.5.x.')
+          }
+          const env = readGuideEnvironment(ports, resolved)
+          const verdicts: Verdicts = new Map()
+          for (const topic of Object.values(CONTENT)) for (const block of topic.blocks) if (block.kind === 'example') verdicts.set(block.example, checkExample(block.example, resolved.parser, ports, env))
+          checkCancelled(ctx?.signal)
+          if (disposed) return retryGuide('DISPOSED', 'Wait for Verbex Meta Bind Bridge to load again.')
+          return { content: [{ type: 'text', text: renderGuide(input, env, verdicts, 'en') }], _meta: { [META_EVIDENCE_PATHS]: [] } }
+        }
         const input = noteFieldsArgs(args)
         path = input.path
         const resolved = resolveMetaBind(ports.metaBind(), tool)
@@ -93,10 +116,10 @@ export function createBridgeRuntime(ports: BridgePorts, version: string): Bridge
         return { content: [{ type: 'text', text: result.text }], _meta: { [META_EVIDENCE_PATHS]: result.evidencePaths } }
       } catch (error) {
         if (ctx?.signal?.aborted || (error instanceof NoteFieldsError && error.code === 'CANCELLED')) {
-          return retry('CANCELLED', 'The call was cancelled. Start a new call if needed.', path)
+          return guide ? retryGuide('CANCELLED', 'The call was cancelled.') : retry('CANCELLED', 'The call was cancelled. Start a new call if needed.', path)
         }
         if (error instanceof NoteFieldsError) {
-          if (error.code === 'INVALID_ARGUMENT' && typeof args === 'object' && args !== null && 'path' in args && typeof args.path === 'string' && !/\.[^/\\]+$/.test(args.path)) {
+          if (name === 'note_fields' && error.code === 'INVALID_ARGUMENT' && typeof args === 'object' && args !== null && 'path' in args && typeof args.path === 'string' && !/\.[^/\\]+$/.test(args.path)) {
             const candidate = normalizeNotePath(`${args.path}.md`)
             if (candidate && !candidate.split('/').some((part) => part.startsWith('.')) && ports.noteExists(candidate)) {
               return errorResult(error.code, `${error.message} Existing exact path: ${JSON.stringify(candidate)}. ${exampleCall(candidate)}.`, [candidate])
@@ -104,10 +127,11 @@ export function createBridgeRuntime(ports: BridgePorts, version: string): Bridge
           }
           return errorResult(error.code, error.message, error.evidencePaths)
         }
-        if (error instanceof DeclarationShapeError) {
+        if (!guide && error instanceof DeclarationShapeError) {
           const current = metaBindVersion ? ` (${metaBindVersion.slice(0, 48)})` : ''
           return errorResult('METABIND_API_UNAVAILABLE', `This Meta Bind version${current} returns a different declaration shape; tested with 1.5.x. Use a compatible Meta Bind version.`)
         }
+        if (guide) return errorResult('INTERNAL', 'The bridge could not build the guide. Call meta_bind_guide again.')
         return retry('INTERNAL', 'The bridge could not complete the inspection. Check that the note opens in Obsidian.', path)
       }
     },

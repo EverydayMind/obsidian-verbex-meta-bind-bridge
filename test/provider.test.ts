@@ -75,7 +75,7 @@ describe('host capability and availability', () => {
     ] as const) {
       opts.metaBind = () => ({ state, version: '1.5.1' })
       expect(digest(provider.describe())).toBe(digest(descriptor))
-      expect(provider.toolAvailability?.().unavailable).toEqual([{ name: 'note_fields', reason: expect.stringMatching(reason) }])
+      expect(provider.toolAvailability?.().unavailable).toEqual(['note_fields', 'meta_bind_guide'].map(name => ({ name, reason: expect.stringMatching(reason) })))
       expect((await provider.callTool('note_fields', { path: PATH }))._meta?.[META_ERROR]).toEqual({ code, retryable: state === 'not_ready' })
     }
     opts.metaBind = () => ready
