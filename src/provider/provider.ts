@@ -14,6 +14,7 @@ import { META_ERROR, META_EVIDENCE_PATHS, TOOL_NAMES, type InvocationContext, ty
 export type BridgePorts = NotePorts & {
   hostSupported(): boolean
   answerCheckSupported(): boolean
+  savedNoteHintSupported(): boolean
   anyNotePath(): string | undefined
   metaBind(): MetaBindStatus
   locale(): 'ko' | 'en'
@@ -64,7 +65,7 @@ export function createBridgeRuntime(ports: BridgePorts, version: string): Bridge
     protocol: 'agentinterop',
     protocolVersion: 1,
     describe() {
-      return buildDescriptor(version, syncHostMembers())
+      return buildDescriptor(version, syncHostMembers(), ports.savedNoteHintSupported())
     },
     async callTool(name, args, ctx): Promise<ToolResult> {
       if (disposed) return retry('DISPOSED', 'Verbex Meta Bind Bridge is shutting down. Wait for it to load again.')

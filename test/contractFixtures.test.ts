@@ -7,6 +7,7 @@ import hostManifest from '../contracts/agentinterop/host-capabilities-v1/manifes
 import { buildToolAvailability } from '../src/provider/availability'
 import { fakeMetaBind } from './fakeMetaBind'
 import answerManifest from '../contracts/agentinterop/answer-check-v1/manifest.json'
+import savedNoteManifest from '../contracts/agentinterop/saved-note-hint-v1/manifest.json'
 import answerFixtures from '../contracts/agentinterop/answer-check-v1/fixtures.json'
 import { ANSWER_CHECK_CODES } from '../contracts/agentinterop/answer-check-v1/protocol'
 import { checkAnswer as check } from '../src/metabind/answerCheck'
@@ -88,6 +89,14 @@ describe('answer-check-v1 contract copy', () => {
     const text = '`INPUT[toggle:done]`'
     expect(valid(text, checkAnswer({ text }, () => ({ state: 'ready', plugin: fakeMetaBind() })))).toBe(true)
   })
+})
+
+it('matches every saved-note-hint-v1 manifest hash and lists every file', () => {
+  const root = path.resolve(__dirname, '../contracts/agentinterop/saved-note-hint-v1')
+  for (const file of savedNoteManifest.files) {
+    expect(createHash('sha256').update(readFileSync(path.join(root, file.path), 'utf8').replace(/\r\n/g, '\n')).digest('hex')).toBe(file.sha256)
+  }
+  expect(sorted(savedNoteManifest.files.map((file) => file.path))).toEqual(sorted(readdirSync(root).filter((name) => name !== 'manifest.json')))
 })
 
 it('matches the unwrapped declaration contract fixture', () => {

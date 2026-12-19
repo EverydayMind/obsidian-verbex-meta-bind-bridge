@@ -2,6 +2,7 @@ import { Notice, Plugin, TFile, getLanguage, parseYaml } from 'obsidian'
 import { createBridgeRuntime, type BridgeRuntime } from './provider/provider'
 import { contractSupport, hostSupport, metaBindStatus, pickLocale, pluginLoaded, verbexNeedsUpdate } from './provider/hostSupport'
 import { ANSWER_CHECK_CONTRACT } from '../contracts/agentinterop/answer-check-v1/protocol'
+import { SAVED_NOTE_HINT_CONTRACT } from '../contracts/agentinterop/saved-note-hint-v1/protocol'
 import { AGENT_CAPABILITY_PROVIDER, PROVIDERS_CHANGED_EVENT } from './provider/protocol'
 import { BridgeSettingTab } from './settings/settingTab'
 
@@ -34,6 +35,7 @@ export default class VerbexMetaBindBridge extends Plugin {
     this.runtime = createBridgeRuntime({
       hostSupported: () => hostSupport(app) === 'supported',
       answerCheckSupported: () => contractSupport(app, ANSWER_CHECK_CONTRACT) === 'supported',
+      savedNoteHintSupported: () => contractSupport(app, SAVED_NOTE_HINT_CONTRACT) === 'supported',
       membersChanged: () => this.syncHost(false),
       anyNotePath: () => app.vault.getMarkdownFiles()[0]?.path,
       metaBind: () => metaBindStatus(app),

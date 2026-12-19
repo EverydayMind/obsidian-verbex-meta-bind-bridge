@@ -1,3 +1,4 @@
+import { META_SAVED_NOTE_TRIGGERS } from '../../contracts/agentinterop/saved-note-hint-v1/protocol'
 import {
   META_CODE_BLOCK_LANGUAGES, META_EFFECT, META_GROUP, META_KEYWORDS, META_MAX_RESULT_CHARS,
   PLUGIN_ID, type JsonObject,
@@ -17,7 +18,7 @@ const DESCRIPTION = 'Checks Meta Bind fields (inline INPUT, VIEW and BUTTON in b
   'Example calls: {"path":"Projects/Alpha.md"} and {"path":"Projects/Alpha.md","text":"- Status: `INPUT[inlineSelect(option(todo), option(done)):status]`"}. ' +
   'It never changes files and never presses buttons; to change a value, edit the frontmatter with update_frontmatter.'
 
-export function buildTools(hostAdvertises: boolean): JsonObject[] {
+export function buildTools(hostAdvertises: boolean, savedNoteHintSupported = false): JsonObject[] {
   return [{
     name: 'note_fields',
     description: DESCRIPTION,
@@ -35,11 +36,12 @@ export function buildTools(hostAdvertises: boolean): JsonObject[] {
       [META_KEYWORDS]: [...KEYWORDS],
       [META_MAX_RESULT_CHARS]: 12_000,
       ...(hostAdvertises ? { [META_CODE_BLOCK_LANGUAGES]: [...CODE_BLOCK_LANGUAGES] } : {}),
+      ...(hostAdvertises && savedNoteHintSupported ? { [META_SAVED_NOTE_TRIGGERS]: ['INPUT[', 'VIEW[', 'BUTTON[', '```meta-bind'] } : {}),
     },
   }]
 }
 
-export function buildDescriptor(version: string, hostAdvertises: boolean): JsonObject {
+export function buildDescriptor(version: string, hostAdvertises: boolean, savedNoteHintSupported: boolean): JsonObject {
   return {
     provider: {
       id: PLUGIN_ID,
@@ -47,6 +49,6 @@ export function buildDescriptor(version: string, hostAdvertises: boolean): JsonO
       version,
       description: 'Read-only Meta Bind field checks and stored values for the Verbex AI agent.',
     },
-    tools: hostAdvertises ? buildTools(true) : [],
+    tools: hostAdvertises ? buildTools(true, savedNoteHintSupported) : [],
   }
 }
