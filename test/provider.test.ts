@@ -211,7 +211,7 @@ describe('note_fields', () => {
       'rows[0].status in Projects/Alpha.md — stored value: "done"', 'rows["a.b"].status in Projects/Alpha.md',
       '["1"].$key in Projects/Alpha.md', 'Display: 64', 'Display: 60',
       '{budjet} has no value in Projects/Alpha.md (similar property there: budget)',
-      'not computed:', 'temporary value, not stored in a note — not shown', 'Options come from "projects"; not listed',
+      'Display: (empty)', 'temporary value, not stored in a note — not shown', 'Options come from "projects"; not listed',
     ]) expect(result.content[0].text).toContain(expected)
   })
 

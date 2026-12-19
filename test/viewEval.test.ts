@@ -22,22 +22,15 @@ describe('VIEW evaluation', () => {
   })
   it('reports missing values', () => {
     for (const missing of [undefined, null, '']) {
-      expect(evaluateMath([value('budget', missing), ' / 5'])).toEqual({
-        code: 'MISSING_VALUE', text: 'not computed: {budget} is not set in Projects/Alpha.md (Meta Bind would show Infinity or an error)',
-      })
+      expect(evaluateMath([value('budget', missing), ' / 5'])).toEqual({ code: 'VALUE', text: '0', empty: [target('budget')] })
     }
   })
   it('distinguishes non-numeric stored values and preserves zero calculations', () => {
-    for (const [stored, kind, preview] of [
-      ['2026-06-30', 'string', '"2026-06-30"'], ['hello', 'string', '"hello"'],
-      [['a', 'b'], 'array', '["a","b"]'], [' ', 'string', '" "'], [true, 'boolean', 'true'],
-    ] as const) {
-      expect(evaluateMath([value('budget', stored)])).toEqual({
-        code: 'MISSING_VALUE', text: `not computed: {budget} in Projects/Alpha.md is not numeric (stored ${kind}: ${preview}; Meta Bind would show Infinity or an error)`,
-      })
-    }
+    for (const stored of ['2026-06-30', 'hello']) expect(evaluateMath([value('budget', stored), ' + 1'])).toMatchObject({ code: 'CONVERSION_ERROR', value: stored })
+    expect(evaluateMath([value('budget', ['a', 'b']), ' + 1'])).toMatchObject({ code: 'COLLECTION', kind: 'list' })
+    expect(evaluateMath([value('budget', ' '), ' + 1']).text).toBe('1')
+    expect(evaluateMath([value('budget', true), ' + 1']).text).toBe('2')
     for (const zero of [0, '0']) expect(evaluateMath([value('budget', zero), ' + 5'])).toEqual({ code: 'VALUE', text: '5' })
-    expect(evaluateMath([value('budget', 'x'.repeat(100))]).text).toContain('...')
   })
   it.each(['2 km to miles', 'sin(1)', '2(1 + 3)', '"foo (" + 1', '[1, 2]', 'sqrt(-4)', '2 +'])('leaves %s uncomputed', (source) => {
     expect(evaluateMath([source])).toEqual({

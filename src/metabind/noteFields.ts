@@ -4,7 +4,8 @@ import { parseDeclaration, range, record, requireShape, type BindTarget, type Di
 import { CORRECTED_MARKDOWN, SAME_TEXT, exampleCall, report, type ReportEntry } from './report'
 import { scanDeclarations } from './scan'
 import { describeTarget, propertyPath, showValue, similarProperty, storedValue, TEMPORARY, type FrontmatterPort } from './values'
-import { evaluateMath, evaluateText, type ViewPart } from './viewEval'
+import { evaluateText, type ViewPart } from './viewEval'
+import { viewDisplay } from './viewDisplay'
 import { viewStaticCheck } from './viewStaticCheck'
 import { jsDependency } from './dependencies'
 import { nestedBlocks, yamlId } from './nestedBlocks'
@@ -162,9 +163,9 @@ function inspect(declaration: ParsedDeclaration, context: Inspection, extra: Dia
       const hasError = diagnostics.some(({ level }) => level === 'error')
       if (details.type === 'math') {
         if (!hasError) {
-          const evaluation = evaluateMath(parts)
-          if (evaluation.code === 'UNBALANCED_DELIMITERS') diagnostics.push({ level: 'error', effect: evaluation.text })
-          else facts.push(`Display: ${evaluation.text}`)
+          const display = viewDisplay(parts, declaration.source, context.path, context.settings.viewFieldDisplayNullAsEmpty === true, details.writeTo ? writeFact(details.writeTo, context) : undefined)
+          facts.push(...display.facts)
+          if (display.diagnostic) diagnostics.push(display.diagnostic)
         }
       }
       if (details.type === 'text' && !hasError) {

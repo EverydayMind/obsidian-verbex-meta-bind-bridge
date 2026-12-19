@@ -1,0 +1,845 @@
+{
+ "about": "Recorded from Meta Bind 1.5.1 in Obsidian (reading view, viewFieldDisplayNullAsEmpty off, JavaScript off) on 2026-12-20. text is the rendered textContent of each VIEW field; errorBox marks a rendered error. Write targets w1-w6 are frontmatter keys no case reads; writes holds their YAML text after rendering. Sample names were replaced with neutral text (conversion does not depend on it). Non-finite numbers are {\"$number\": \"...\"}.",
+ "metaBind": "1.5.1",
+ "groups": [
+  {
+   "frontmatter": {
+    "owner": "[[Project Lead]]",
+    "status": "active",
+    "done": false,
+    "progress": 60,
+    "numtext": "70",
+    "tags": [
+     "a",
+     "b"
+    ],
+    "empty": null,
+    "due": "2026-12-15",
+    "obj": {
+     "k": 1
+    },
+    "sp": " ",
+    "hex": "0x10",
+    "inf": "Infinity",
+    "ninf": "-Infinity",
+    "dash": "-",
+    "dot5": ".5",
+    "five": "5.",
+    "thousand": "1,000",
+    "nan": "NaN",
+    "z070": "070",
+    "d150": "1.50",
+    "sp70": " 70 ",
+    "e3": "1e3",
+    "nul": "null",
+    "NUL": "NULL",
+    "yinf": {
+     "$number": "Infinity"
+    },
+    "ynan": {
+     "$number": "NaN"
+    },
+    "emptyarr": [],
+    "arr070": [
+     "070"
+    ],
+    "arrnull": [
+     null,
+     "a"
+    ],
+    "mixed": "Lead: [[Project Lead]]",
+    "mdlink": "[Project Lead](https://example.com)",
+    "a": "foo",
+    "b": "bar"
+   },
+   "cases": [
+    {
+     "view": "VIEW[{owner}]",
+     "text": "[[Project Lead]]",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{status}]",
+     "text": "active",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{done}]",
+     "text": "false",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{progress}]",
+     "text": "60",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{numtext}]",
+     "text": "70",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{tags}]",
+     "text": "a,b",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{empty}]",
+     "text": "",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{missing}]",
+     "text": "",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{due}]",
+     "text": "2026-12-15",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{obj}]",
+     "text": "[object Object]",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{sp}]",
+     "text": " ",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{z070}]",
+     "text": "70",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{d150}]",
+     "text": "1.5",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{sp70}]",
+     "text": " 70 ",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{e3}]",
+     "text": "1e3",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{nul}]",
+     "text": "null",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{NUL}]",
+     "text": "null",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{yinf}]",
+     "text": "Infinity",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{ynan}]",
+     "text": "NaN",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{emptyarr}]",
+     "text": "",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{arr070}]",
+     "text": "70",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{arrnull}]",
+     "text": ",a",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{mixed}]",
+     "text": "Lead: [[Project Lead]]",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{mdlink}]",
+     "text": "[Project Lead](https://example.com)",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[ {owner} ]",
+     "text": "[[Project Lead]]",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[({owner})]",
+     "text": "[[Project Lead]]",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[((( {owner} )))]",
+     "text": "[[Project Lead]]",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[({progress}) + ({numtext})]",
+     "text": "130",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{missing} + 1]",
+     "text": "1",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{empty} * 2]",
+     "text": "0",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{progress} / {missing}]",
+     "text": "Infinity",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{done} * 10]",
+     "text": "0",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{done} + 1]",
+     "text": "1",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{tags} + 1]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"a\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{numtext} + 1]",
+     "text": "71",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{numtext} * 2]",
+     "text": "140",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{owner} + 1]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"[[Project Lead]]\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[round({owner})]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"[[Project Lead]]\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{sp} + 1]",
+     "text": "1",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{hex} + 1]",
+     "text": "17",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{inf} + 1]",
+     "text": "Infinity",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{ninf} + 1]",
+     "text": "-Infinity",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{dash} + 1]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"-\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{dot5} + 1]",
+     "text": "1.5",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{five} + 1]",
+     "text": "6",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{thousand} + 1]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"1,000\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{nan} + 1]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"NaN\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{yinf} + 1]",
+     "text": "Infinity",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{ynan} + 1]",
+     "text": "NaN",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{z070} + 1]",
+     "text": "71",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{sp70} + 1]",
+     "text": "71",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{e3} + 1]",
+     "text": "1001",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[-{owner}]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"[[Project Lead]]\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[-{numtext}]",
+     "text": "-70",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[min({owner}, 1)]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"[[Project Lead]]\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[max({a}, 1)]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"foo\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{a} + {b} * 2]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"bar\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{a} + round({b})]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"bar\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{due} - {missing}]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"2026-12-15\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[sqrt({owner})]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"[[Project Lead]]\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[abs({done})]",
+     "text": "0",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[concat({owner}, \"!\")]",
+     "text": "[[Project Lead]]!",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{owner} ? 1 : 0]",
+     "text": "1",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[false and ({owner} + 1)]",
+     "text": "false",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[sin({owner})]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"[[Project Lead]]\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[+{owner}]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"String \"[[Project Lead]]\" is not a valid number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{status} == \"active\"]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"active\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{tags} * 2]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"a\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[min({tags})]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"a\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{owner}][link]",
+     "text": "Project Lead",
+     "errorBox": false,
+     "internalLinks": 1,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{mixed}][link]",
+     "text": "",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{mdlink}][link]",
+     "text": "Project Lead",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 1
+    },
+    {
+     "view": "VIEW[{owner}][text]",
+     "text": "[[Project Lead]]",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{owner} + 1][math:w1]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"[[Project Lead]]\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{tags}][math:w2]",
+     "text": "a,b",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{missing}][math:w3]",
+     "text": "",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{z070}][math:w4]",
+     "text": "70",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{nul}][math:w5]",
+     "text": "null",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{done}][math:w6]",
+     "text": "false",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{a} + {b}]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"foo\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{a} * {b}]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"foo\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{a} % 2]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"foo\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{a} ^ 2]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"foo\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[floor({a})]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"foo\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[ceil({done})]",
+     "text": "0",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[round({numtext} / 3, 1)]",
+     "text": "23.3",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{progress} % {missing}]",
+     "text": "60",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[-{missing}]",
+     "text": "0",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[-{done}]",
+     "text": "0",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[sqrt({missing})]",
+     "text": "0",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{nul} + 1]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"null\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{yinf} - {yinf}]",
+     "text": "NaN",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[1 / 3]",
+     "text": "0.3333333333333333",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[0.1 + 0.2]",
+     "text": "0.30000000000000004",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{numtext} ^ 2]",
+     "text": "4900",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{progress} / 0]",
+     "text": "Infinity",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[max({numtext}, {progress})]",
+     "text": "70",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{e3} * {sp70}]",
+     "text": "70000",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[-{progress} % 7]",
+     "text": "3",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    }
+   ],
+   "writes": {
+    "w1": "'[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"[[Project Lead]]\" to a number\"'",
+    "w2": "a,b",
+    "w3": "\"\"",
+    "w4": "70",
+    "w5": "",
+    "w6": "false"
+   }
+  },
+  {
+   "frontmatter": {
+    "dot5": ".5",
+    "five": "5.",
+    "dot": ".",
+    "neg0": "-0",
+    "plus5": "+5",
+    "true": "True",
+    "false": "FALSE",
+    "t": "true",
+    "negdot": "-.5"
+   },
+   "cases": [
+    {
+     "view": "VIEW[{dot5}]",
+     "text": ".5",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{five}]",
+     "text": "5.",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{dot}]",
+     "text": ".",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{neg0}]",
+     "text": "0",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{plus5}]",
+     "text": "+5",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{True}]",
+     "text": "",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{FALSE}]",
+     "text": "",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{t}]",
+     "text": "true",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{negdot}]",
+     "text": "-.5",
+     "errorBox": false,
+     "internalLinks": 0,
+     "externalLinks": 0
+    },
+    {
+     "view": "VIEW[{t} + 1]",
+     "text": "[MB_EXPRESSION] \"failed to evaluate expression\" caused by error \"Cannot convert \"true\" to a number\"",
+     "errorBox": true,
+     "internalLinks": 0,
+     "externalLinks": 0
+    }
+   ]
+  }
+ ]
+}
