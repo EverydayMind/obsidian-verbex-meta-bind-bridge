@@ -183,7 +183,7 @@ describe('button inspection', () => {
     const { provider } = createBridgeRuntime(ports({ readNote: async () => text }), '0.1.0')
     const result = await provider.callTool('note_fields', { path: 'templates/Alpha.md' })
     const body = result.content[0].text
-    expect(body).toContain('1 ok, 1 warnings, 0 errors.')
+    expect(body).toContain('0 ok, 2 warnings, 0 errors.')
     expect(body).toContain('warning: this note is in a Meta Bind excluded folder, so BUTTON[...] lines are not rendered and this hidden button is not visible · move the note out of the excluded folder, or remove hidden')
     expect(body).not.toContain('add go to a BUTTON[...] line')
   })

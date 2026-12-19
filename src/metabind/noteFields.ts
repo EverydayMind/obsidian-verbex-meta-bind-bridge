@@ -5,7 +5,7 @@ import { CORRECTED_MARKDOWN, SAME_TEXT, exampleCall, report, type ReportEntry } 
 import { scanDeclarations } from './scan'
 import { describeTarget, propertyPath, showValue, similarProperty, storedValue, TEMPORARY, type FrontmatterPort } from './values'
 import { evaluateText, type ViewPart } from './viewEval'
-import { viewDisplay } from './viewDisplay'
+import { viewDelimiterDiagnostic, viewDisplay } from './viewDisplay'
 import { viewStaticCheck } from './viewStaticCheck'
 import { jsDependency } from './dependencies'
 import { nestedBlocks, yamlId } from './nestedBlocks'
@@ -63,6 +63,8 @@ export function noteFieldsArgs(args: unknown): { path: string; text?: string; fr
 type Inspection = {
   path: string
   draft: boolean
+  excluded: boolean
+  suppressRendering: boolean
   targets: FrontmatterPort
   settings: MetaBindSettings
   buttons: ReturnType<typeof buttonIndex>
@@ -111,14 +113,14 @@ function inputFacts(details: Extract<NonNullable<ParsedDeclaration['details']>, 
     }
     facts.push(shown === values.length ? `Allowed options: ${values.join(', ')}.` : `Allowed options: ${values.slice(0, shown).join(', ')}. (${values.length - shown} omitted)`)
   }
-  if (['select', 'inlineSelect'].includes(type) && !dynamic.length && value !== undefined && value !== null &&
+  if (!context.suppressRendering && ['select', 'inlineSelect'].includes(type) && !dynamic.length && value !== undefined && value !== null &&
     !options.some((arg) => arg.value === value)) diagnostics.push({ level: 'warning', effect: 'Meta Bind shows no option selected.' })
   for (const source of dynamic) facts.push(`Options come from ${showValue(source.value)}; not listed.`)
   if (type === 'slider' || type === 'progressBar') {
     const [min, max, step] = range(args)
     facts.push(`Allowed range: ${min}–${max}, stepSize ${step}.`)
     const number = typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : value
-    if (min < max && typeof number === 'number' && (number < min || number > max)) {
+    if (!context.suppressRendering && min < max && typeof number === 'number' && (number < min || number > max)) {
       diagnostics.push({ level: 'warning', effect: `Stored value is shown clamped to ${Math.max(min, Math.min(max, number))}.` })
     }
   }
@@ -152,7 +154,7 @@ function inspect(declaration: ParsedDeclaration, context: Inspection, extra: Dia
         }
         return { target: part, value }
       })
-      if (details.writeTo) {
+      if (details.writeTo && !context.suppressRendering) {
         facts.push(`This VIEW writes its result to ${writeFact(details.writeTo, context)} whenever a note containing it is shown and the result differs from the stored value.`)
         entry.runsOnRender = true
       }
@@ -162,17 +164,21 @@ function inspect(declaration: ParsedDeclaration, context: Inspection, extra: Dia
       }
       const hasError = diagnostics.some(({ level }) => level === 'error')
       if (details.type === 'math') {
-        if (!hasError) {
+        if (!hasError && context.suppressRendering) {
+          const error = viewDelimiterDiagnostic(parts)
+          if (error) diagnostics.push(error)
+        }
+        if (!hasError && !context.suppressRendering) {
           const display = viewDisplay(parts, declaration.source, context.path, context.settings.viewFieldDisplayNullAsEmpty === true, details.writeTo ? writeFact(details.writeTo, context) : undefined)
           facts.push(...display.facts)
           if (display.diagnostic) diagnostics.push(display.diagnostic)
         }
       }
-      if (details.type === 'text' && !hasError) {
+      if (details.type === 'text' && !hasError && !context.suppressRendering) {
         facts.push(`Display: ${evaluateText(parts, context.settings.viewFieldDisplayNullAsEmpty === true)}`)
         if (details.markdown) facts.push('Meta Bind renders this as Markdown.')
       }
-      if (details.type === 'link' || details.type === 'image') facts.push('Display omitted: link and image rendering is not evaluated by this bridge.')
+      if (!context.suppressRendering && (details.type === 'link' || details.type === 'image')) facts.push('Display omitted: link and image rendering is not evaluated by this bridge.')
       break
     }
     case 'js': {
@@ -197,7 +203,7 @@ function inspect(declaration: ParsedDeclaration, context: Inspection, extra: Dia
         if (invalid !== undefined) diagnostic.effect = `${JSON.stringify(id)}: the meta-bind-button block with this id (L${invalid}) is invalid, so Meta Bind shows 'Button ID not Found'. Fix L${invalid} first.`
         else if (nested) diagnostic.effect += ` A meta-bind-button block with id ${JSON.stringify(id)} is only inside the ${nested.fence} fence at L${nested.line} (shown as text).`
       }
-      facts.push(...group.facts)
+      if (!context.suppressRendering) facts.push(...group.facts)
       diagnostics.push(...group.diagnostics)
       break
     }
@@ -220,6 +226,10 @@ function inspect(declaration: ParsedDeclaration, context: Inspection, extra: Dia
       if (destination) {
         context.ports.addEvidence(destination)
         facts.push(`${source[0]} embeds ${destination}; fields inside it bind to the embedding note.`)
+        if (context.excluded) {
+          diagnostics.push({ level: 'warning', effect: 'Meta Bind shows the embedded note here, but its inline fields, inline buttons and meta-bind blocks show "[META_BIND] This folder has been excluded in the settings": they render as part of this note, which is in an excluded folder (excluded folders setting).' })
+          if (diagnostics.length === 1) entry.excludeFromFix = true
+        }
       } else {
         diagnostics.push({ level: 'error', effect: target ? `Embed target ${target} was not found.` : 'A meta-bind-embed block needs one internal note link.' })
       }
@@ -293,7 +303,7 @@ export async function inspectNote(ports: NotePorts, parser: ParserPort, settings
     if (!reportable && !buttonBlock && declaration.kind !== 'VIEW' && declaration.kind !== 'JS view' && (excluded || declaration.kind !== 'BUTTON' || declaration.problem)) continue
     const entry = parseDeclaration(declaration, path, parser, settings)
     const candidate = trailingCandidate(declaration, path, parser, settings)
-    if (declaration.kind === 'VIEW' || declaration.kind === 'JS view') writers.push(candidate ?? entry)
+    if (declaration.kind === 'JS view' || (declaration.kind === 'VIEW' && !excluded)) writers.push(candidate ?? entry)
     if (reportable && candidate) candidates.set(entry, candidate)
     if (buttonBlock && !entry.details && entry.diagnostics.some(({ level }) => level === 'error')) {
       const id = yamlId(declaration.source, ports.parseYaml)
@@ -311,7 +321,7 @@ export async function inspectNote(ports: NotePorts, parser: ParserPort, settings
   const buttons = buttonIndex(buttonBlocks, buttonTemplates)
   const frontmatter = new Map<string, unknown>()
   const context: Inspection = {
-    path, draft, settings, buttons, math, invalidButtons, nestedIds: nested.ids,
+    path, draft, excluded, suppressRendering: false, settings, buttons, math, invalidButtons, nestedIds: nested.ids,
     targets: (source) => {
       if (!frontmatter.has(source)) frontmatter.set(source, ports.frontmatter(source))
       return frontmatter.get(source)
@@ -323,11 +333,18 @@ export async function inspectNote(ports: NotePorts, parser: ParserPort, settings
   for (const declaration of parsed) {
     checkCancelled(signal)
     const candidate = candidates.get(declaration)
-    const entry = inspect(declaration, context, loops.get(candidate ?? declaration))
+    const suppressRendering = excluded && ['INPUT', 'VIEW', 'BUTTON', 'meta-bind'].includes(declaration.kind)
+    const fieldContext = { ...context, suppressRendering }
+    const entry = inspect(declaration, fieldContext, loops.get(candidate ?? declaration))
     if (candidate) {
       const temporary = new Set<string>()
-      const inside = inspect(candidate, { ...context, ports: { ...context.ports, addEvidence: (source) => { temporary.add(source) } } })
+      const inside = inspect(candidate, { ...fieldContext, ports: { ...context.ports, addEvidence: (source) => { temporary.add(source) } } })
       entry.diagnostics.push(...transferTrailingDiagnostics(inside.diagnostics, temporary, evidence, maxEvidencePaths, addEvidence))
+    }
+    if (suppressRendering) {
+      const additional = entry.diagnostics.length > 0
+      entry.diagnostics.unshift({ level: 'warning', effect: 'Meta Bind does not show this field here: the note is in an excluded folder (excluded folders setting); it shows "[META_BIND] This folder has been excluded in the settings" in its place.' + (additional ? ' The problems below are what Meta Bind would show outside an excluded folder.' : '') })
+      if (!additional) entry.excludeFromFix = true
     }
     entries.push(entry)
     const { details, line } = declaration

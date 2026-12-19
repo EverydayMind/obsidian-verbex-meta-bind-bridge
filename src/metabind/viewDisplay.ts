@@ -1,6 +1,6 @@
 import type { BindTarget, Diagnostic } from './parse'
 import { propertyPath } from './values'
-import { balancedDelimiters, evaluateMath, type ViewPart } from './viewEval'
+import { balancedDelimiters, evaluateMath, unbalancedParenthesesError, type ViewPart } from './viewEval'
 
 const label = (target: BindTarget, path: string): string => `{${propertyPath(target)}}${target.storagePath === path ? '' : ` in ${target.storagePath}`}`
 function displayValue(value: unknown, nullAsEmpty: boolean): string {
@@ -19,9 +19,13 @@ function show(text: string): string {
 // Meta Bind quotes the text as is; only line breaks and other control characters are escaped to keep the report one line.
 const escapeControl = (text: string): string =>
   Array.from(text).map((char) => char.charCodeAt(0) < 32 ? JSON.stringify(char).slice(1, -1) : char).join('')
+export function viewDelimiterDiagnostic(parts: ViewPart[]): Diagnostic | undefined {
+  return balancedDelimiters(parts) ? undefined : { level: 'error', effect: unbalancedParenthesesError }
+}
 export function viewDisplay(parts: ViewPart[], source: string, path: string, nullAsEmpty: boolean, write: string | undefined): { facts: string[]; diagnostic?: Diagnostic } {
   const facts: string[] = []
-  if (!balancedDelimiters(parts)) return { facts, diagnostic: { level: 'error', effect: 'Meta Bind shows an error for this expression: unbalanced parentheses' } }
+  const delimiterError = viewDelimiterDiagnostic(parts)
+  if (delimiterError) return { facts, diagnostic: delimiterError }
   const refs = parts.filter((part): part is Exclude<ViewPart, string> => typeof part !== 'string')
   const temporary = refs.find(({ target }) => target.storageType !== 'frontmatter')
   if (temporary) return { facts: [`Display: not computed: temporary storage values are not read ({${temporary.target.storageType}^${propertyPath(temporary.target)}})`] }

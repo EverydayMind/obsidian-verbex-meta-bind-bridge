@@ -58,7 +58,7 @@ export function report(path: string, allEntries: ReportEntry[], draft: boolean, 
   }
   const entries = allEntries.filter(({ declaration }) => declaration.line >= fromLine)
   const scope = `${draft ? 'in the given text for ' : ''}${JSON.stringify(path)}`
-  const exclusion = excluded ? ' Meta Bind does not render inline fields in this folder (excluded folders setting).' : ''
+  const exclusion = excluded ? ' Meta Bind does not show inline fields, inline buttons or meta-bind blocks in this folder (excluded folders setting), including those inside embeds; button blocks, JS views and embeds still render.' : ''
   const countScope = draft ? ' (whole text)' : ''
   const header = `${scope}: ${allEntries.length} Meta Bind declarations${countScope} — ${totals.ok} ok, ${totals.warning} warnings, ${totals.error} errors.${exclusion}`
   const corrected = exampleCall(path, undefined, CORRECTED_MARKDOWN)

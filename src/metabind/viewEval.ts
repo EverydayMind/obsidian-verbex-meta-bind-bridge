@@ -102,8 +102,9 @@ export function balancedDelimiters(parts: ViewPart[]): boolean {
   }
   return expected.length === 0
 }
+export const unbalancedParenthesesError = 'Meta Bind shows an error for this expression: unbalanced parentheses'
 export function evaluateMath(parts: ViewPart[]): MathResult {
-  if (!balancedDelimiters(parts)) return { code: 'UNBALANCED_DELIMITERS', text: 'Meta Bind shows an error for this expression: unbalanced parentheses' }
+  if (!balancedDelimiters(parts)) return { code: 'UNBALANCED_DELIMITERS', text: unbalancedParenthesesError }
   try {
     const tokens: Token[] = []
     for (const part of parts) {
