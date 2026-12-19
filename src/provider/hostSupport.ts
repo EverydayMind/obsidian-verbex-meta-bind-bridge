@@ -11,6 +11,13 @@ type PluginRegistry = { plugins?: Record<string, unknown>; enabledPlugins?: Set<
 const registryOf = (app: unknown): PluginRegistry | undefined =>
   (app as { plugins?: PluginRegistry } | undefined)?.plugins
 
+export function pluginLoaded(app: unknown, id: string): { version?: string } | undefined {
+  const instance = registryOf(app)?.plugins?.[id] as { manifest?: { version?: unknown } } | undefined
+  if (!instance) return undefined
+  const version = instance.manifest?.version
+  return { version: typeof version === 'string' ? version : undefined }
+}
+
 export function hostSupport(app: unknown): HostSupport {
   return contractSupport(app, HOST_CAPABILITIES_CONTRACT)
 }

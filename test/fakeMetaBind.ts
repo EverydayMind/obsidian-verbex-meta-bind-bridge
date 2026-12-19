@@ -199,7 +199,7 @@ export function ports(overrides: Partial<BridgePorts> = {}, plugin = fakeMetaBin
   plugin.setNoteExists(overrides.noteExists ?? ((path) => path === PATH || path === OTHER || path.startsWith('templates')))
   return {
     hostSupported: () => true, answerCheckSupported: () => false, metaBind: () => ({ state: 'ready', version: '1.5.1', plugin }),
-    anyNotePath: () => PATH,
+    anyNotePath: () => PATH, pluginLoaded: () => undefined,
     locale: () => 'en', noteExists: (path) => path === PATH || path.startsWith('templates'),
     findNotesByBasename: () => [],
     readNote: async () => inline('INPUT[toggle:done]'),

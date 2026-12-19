@@ -33,7 +33,7 @@ describe('button inspection', () => {
     const body = (await provider.callTool('note_fields', { path: PATH, text })).content[0].text
     expect(body).toContain("key '" + key + "' is not a createNote option")
     expect(body.match(/createNote cannot use a template/g)).toEqual(['createNote cannot use a template'])
-    expect(body).toContain('1 ok, 1 warnings, 0 errors.')
+    expect(body).toContain('0 ok, 2 warnings, 0 errors.')
   })
 
   it('reports a non-string bind-target cause and an unknown action without failing the call', async () => {
@@ -341,7 +341,7 @@ describe('button inspection', () => {
     }, plugin), '0.1.0')
     const result = await provider.callTool('note_fields', { path })
     expect(result.content[0].text).toBe([
-      "\"35 과제/과제 대시보드.md\": 7 Meta Bind declarations — 7 ok, 0 warnings, 0 errors.",
+      "\"35 과제/과제 대시보드.md\": 7 Meta Bind declarations — 6 ok, 1 warnings, 0 errors.",
       "L11 ok VIEW VIEW[{HBM 공급망 실태조사#progress}]",
       "  View type: math.",
       "  frontmatter progress in 35 과제/HBM 공급망 실태조사.md — stored value: 60",
@@ -363,9 +363,11 @@ describe('button inspection', () => {
       "L31 ok button block label: HBM 과제 보류로\\nstyle: destructive\\nid: archive-hbm\\nhidden: true\\nactions:\\n  - type: updateMetadata\\n    bindTarge…",
       "  Label \"HBM 과제 보류로\"; id \"archive-hbm\"; hidden true.",
       "  Action 1 (updateMetadata): changes 35 과제/HBM 공급망 실태조사.md (frontmatter status in 35 과제/HBM 공급망 실태조사.md) to \"보류\" (Meta Bind parses this literal).",
-      "L43 ok button block label: 진행률 기록(스크립트)\\nstyle: default\\nactions:\\n  - type: inlineJS\\n    code: console.log(\"progress snapshot\")",
+      "L43 warning button block label: 진행률 기록(스크립트)\\nstyle: default\\nactions:\\n  - type: inlineJS\\n    code: console.log(\"progress snapshot\")",
+      "  warning: needs Meta Bind's JavaScript setting, which is off — this action does nothing when the button is pressed",
       "  Label \"진행률 기록(스크립트)\"; id none; hidden false.",
       "  Action 1 (inlineJS): does nothing while Meta Bind JavaScript is off.",
+      "The displayed declarations include warnings or errors.",
     ].join('\n'))
     expect(result._meta?.[META_EVIDENCE_PATHS]).toEqual([path, ...frontmatter.keys()])
   })

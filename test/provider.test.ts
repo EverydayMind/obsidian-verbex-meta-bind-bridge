@@ -359,7 +359,7 @@ describe('note_fields', () => {
       inline('VIEW[{spent}][math:Beta#total]'), fence('meta-bind-js-view', '{Beta#progress} as extern\nsave to {total}\n---\nwrite()'),
       fence('meta-bind-embed', '[[Beta]]'),
       fence('meta-bind-button', '{"style":"default","label":"B","action":{"type":"updateMetadata","bindTarget":"Beta#progress","evaluate":true,"value":"x+1"}}'),
-    ].join('\n'), ports({}, plugin))
+    ].join('\n'), ports({ pluginLoaded: () => ({ version: '0.3.5' }) }, plugin))
     expect(result.isError).toBeUndefined()
     expect(result._meta?.[META_EVIDENCE_PATHS]).toEqual([PATH, OTHER])
     for (const expected of [
@@ -497,7 +497,9 @@ describe('note_fields', () => {
     fence('meta-bind-js-view', '---\nreturn 1'),
   ])('carries an earlier write or JavaScript declaration into the last draft verdict', async (first) => {
     const text = first + '\n' + inline('INPUT[toggle:done]')
-    const { provider } = createBridgeRuntime(ports(), '0.1.0')
+    const plugin = fakeMetaBind()
+    plugin.settings.enableJs = true
+    const { provider } = createBridgeRuntime(ports({ pluginLoaded: () => ({ version: '0.3.5' }) }, plugin), '0.1.0')
     const body = (await provider.callTool('note_fields', { path: PATH, text, from_line: text.split('\n').length })).content[0].text
     expect(body).not.toMatch(/^L1 /m)
     expect(body).toContain('The text is valid, but it contains a field that changes notes or runs JavaScript when shown.')

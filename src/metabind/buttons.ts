@@ -1,6 +1,7 @@
 import { ignoredButtonKeyHint } from './hints'
 import { bindTarget, record, requireShape, thrownDiagnostic, type ButtonConfig, type Diagnostic, type ParsedDeclaration, type ParserPort, type RecordValue } from './parse'
 import { describeTarget } from './values'
+import { dependencyAvailable, jsDependency, type PluginLoaded } from './dependencies'
 
 export type LinkPort = (link: string, sourcePath: string) => string | undefined
 export type ButtonPorts = {
@@ -8,6 +9,7 @@ export type ButtonPorts = {
   resolveLink: LinkPort
   addEvidence(path: string): void
   parser: ParserPort
+  pluginLoaded: PluginLoaded
 }
 
 export function linkTarget(source: string, allowBare: boolean): string | undefined {
@@ -71,11 +73,11 @@ export function hiddenButtonWarning(id: string | undefined, references: Readonly
   }
 }
 
-function ignoredKeys(raw: unknown, config: RecordValue, actionType?: string): Diagnostic[] {
+function ignoredKeys(raw: unknown, config: RecordValue, actionType?: string, loaded?: PluginLoaded): Diagnostic[] {
   if (!record(raw)) return []
   const location = actionType ? `${/^[aeiou]/i.test(actionType) ? 'an' : 'a'} ${actionType} option` : 'a button option'
   return Object.keys(raw).filter((key) => !Object.hasOwn(config, key)).map((key) => ({
-    level: 'warning', effect: `key '${key}' is not ${location}; Meta Bind ignores it`, cause: ignoredButtonKeyHint(actionType, key),
+    level: 'warning', effect: `key '${key}' is not ${location}; Meta Bind ignores it`, cause: ignoredButtonKeyHint(actionType, key, loaded && dependencyAvailable(loaded, 'templater-obsidian', '2.2.3')),
   }))
 }
 
@@ -87,6 +89,14 @@ function stringField(action: RecordValue, key: string): string {
 
 function describeAction(action: RecordValue, path: string, jsEnabled: boolean, ports: ButtonPorts, diagnostics: Diagnostic[]): string {
   const noJs = 'does nothing while Meta Bind JavaScript is off'
+  if ((action.type === 'templaterCreateNote' || action.type === 'runTemplaterFile' || action.templater === true) &&
+    !dependencyAvailable(ports.pluginLoaded, 'templater-obsidian', '2.2.3')) diagnostics.push({
+    level: 'warning', effect: 'uses Templater, which is not loaded in this vault (Meta Bind needs Templater 2.2.3 or later) — this action fails when the button is pressed',
+  })
+  if (action.type === 'js' || action.type === 'inlineJS' || (action.type === 'updateMetadata' && action.evaluate === true)) {
+    const warning = jsDependency(jsEnabled, ports.pluginLoaded)
+    if (warning) diagnostics.push(warning)
+  }
   switch (action.type) {
     case 'command': return `runs a command ${stringField(action, 'command')}`
     case 'js':
@@ -143,7 +153,7 @@ export function inspectButton(config: ButtonConfig, source: string, path: string
   const rawActions = record(raw) ? (Array.isArray(raw.actions) ? raw.actions : [raw.action]) : []
   actions.forEach((action: unknown, index) => {
     requireShape(record(action) && typeof action.type === 'string')
-    diagnostics.push(...ignoredKeys(rawActions[index], action, action.type))
+    diagnostics.push(...ignoredKeys(rawActions[index], action, action.type, ports.pluginLoaded))
     facts.push(`Action ${index + 1} (${action.type}): ${describeAction(action, path, jsEnabled, ports, diagnostics)}.`)
   })
   return { diagnostics, facts }

@@ -15,7 +15,7 @@ export const REQUIRED_API = {
 } satisfies Record<ToolName, Record<keyof ParserPort, string>>
 
 export type Resolved =
-  | { ok: true; parser: ParserPort; settings: MetaBindSettings; version?: string }
+  | { ok: true; parser: ParserPort; settings: MetaBindSettings; version?: string; math?: unknown }
   | { ok: false; problem: 'disabled' | 'not_ready' | 'api_missing'; version?: string; missing?: string[] }
 
 export function resolveMetaBind(status: MetaBindStatus, tool: ToolName): Resolved {
@@ -42,7 +42,9 @@ export function resolveMetaBind(status: MetaBindStatus, tool: ToolName): Resolve
     const settings = plugin.settings
     if (!record(settings)) missing.push('settings')
     if (missing.length) return { ok: false, problem: 'api_missing', version, missing }
-    return { ok: true, version, parser: methods as ParserPort, settings: settings as MetaBindSettings }
+    const api = record(plugin.api) ? plugin.api : undefined
+    const mb = record(api?.mb) ? api.mb : undefined
+    return { ok: true, version, parser: methods as ParserPort, settings: settings as MetaBindSettings, math: mb?.math }
   } catch {
     return { ok: false, problem: 'api_missing', version }
   }

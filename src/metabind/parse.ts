@@ -118,7 +118,7 @@ type Details =
   | { kind: 'embed' }
 export type ParsedDeclaration = Declaration & { diagnostics: Diagnostic[]; details?: Details }
 
-const BLOCK_ONLY = new Set(['select', 'multiSelect', 'editor', 'progressBar', 'list', 'listSuggester', 'imageListSuggester'])
+export const BLOCK_ONLY = new Set(['select', 'multiSelect', 'editor', 'progressBar', 'list', 'listSuggester', 'imageListSuggester'])
 export function range(args: FieldArgument[]): [number, number, number] {
   const get = (name: string, fallback: number): number => {
     const arg = args.find((entry) => entry.name === name)

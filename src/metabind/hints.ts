@@ -1,5 +1,5 @@
 // Meta Bind 1.5.x FieldConfigs.ts, excluding its invalid sentinel.
-const INPUT_TYPES = [
+export const INPUT_TYPES = [
   'toggle', 'slider', 'text', 'textArea', 'select', 'multiSelect', 'date', 'time', 'datePicker',
   'number', 'suggester', 'editor', 'imageSuggester', 'progressBar', 'inlineSelect', 'list',
   'listSuggester', 'inlineListSuggester', 'inlineList', 'imageListSuggester', 'dateTime',
@@ -75,8 +75,8 @@ export function inputHints(source: string, type: string, args: { name: string }[
   return hints
 }
 
-export function ignoredButtonKeyHint(actionType: string | undefined, key: string): string | undefined {
+export function ignoredButtonKeyHint(actionType: string | undefined, key: string, templaterAvailable?: boolean): string | undefined {
   if (actionType === 'createNote' && ['template', 'templateFile', 'templatePath'].includes(key)) {
-    return 'createNote cannot use a template; use templaterCreateNote with templateFile (needs the Templater plugin)'
+    return `createNote cannot use a template; use templaterCreateNote with templateFile (needs the Templater plugin)${templaterAvailable ? '' : ' (Templater is not loaded in this vault)'}`
   }
 }

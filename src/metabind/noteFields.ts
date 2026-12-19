@@ -5,11 +5,13 @@ import { CORRECTED_MARKDOWN, SAME_TEXT, exampleCall, report, type ReportEntry } 
 import { scanDeclarations } from './scan'
 import { describeTarget, propertyPath, showValue, similarProperty, storedValue, TEMPORARY, type FrontmatterPort } from './values'
 import { evaluateMath, evaluateText, type ViewPart } from './viewEval'
+import { viewStaticCheck } from './viewStaticCheck'
+import { jsDependency } from './dependencies'
 
 export const MAX_EVIDENCE_PATHS = 150
 const EXAMPLE_PATH = 'Projects/Alpha.md'
 
-export type NotePorts = Pick<ButtonPorts, 'parseYaml' | 'resolveLink'> & {
+export type NotePorts = Pick<ButtonPorts, 'parseYaml' | 'resolveLink' | 'pluginLoaded'> & {
   noteExists(path: string): boolean
   findNotesByBasename(lowercaseBasename: string): string[]
   readNote(path: string): Promise<string>
@@ -60,6 +62,7 @@ type Inspection = {
   settings: MetaBindSettings
   buttons: ReturnType<typeof buttonIndex>
   ports: ButtonPorts
+  math?: unknown
 }
 
 function valueFacts(target: BindTarget, context: Inspection, reference = false): { value: unknown; fact: string } {
@@ -146,11 +149,17 @@ function inspect(declaration: ParsedDeclaration, context: Inspection): ReportEnt
         facts.push(`This VIEW writes its result to ${writeFact(details.writeTo, context)} every time a note containing it is shown.`)
         entry.runsOnRender = true
       }
+      if (details.type === 'math') {
+        const error = viewStaticCheck(context.math, parts, declaration.source)
+        if (error) diagnostics.push(error)
+      }
       const hasError = diagnostics.some(({ level }) => level === 'error')
       if (details.type === 'math') {
-        const evaluation = evaluateMath(parts)
-        if (evaluation.code === 'UNBALANCED_DELIMITERS') diagnostics.push({ level: 'error', effect: evaluation.text })
-        else if (!hasError) facts.push(`Display: ${evaluation.text}`)
+        if (!hasError) {
+          const evaluation = evaluateMath(parts)
+          if (evaluation.code === 'UNBALANCED_DELIMITERS') diagnostics.push({ level: 'error', effect: evaluation.text })
+          else facts.push(`Display: ${evaluation.text}`)
+        }
       }
       if (details.type === 'text' && !hasError) {
         facts.push(`Display: ${evaluateText(parts, context.settings.viewFieldDisplayNullAsEmpty === true)}`)
@@ -159,7 +168,9 @@ function inspect(declaration: ParsedDeclaration, context: Inspection): ReportEnt
       if (details.type === 'link' || details.type === 'image') facts.push('Display omitted: link and image rendering is not evaluated by this bridge.')
       break
     }
-    case 'js':
+    case 'js': {
+      const warning = jsDependency(js, context.ports.pluginLoaded, true)
+      if (warning) diagnostics.push(warning)
       facts.push(`Runs JavaScript each time it is shown (needs JS Engine and Meta Bind JavaScript on; now ${js ? 'on' : 'off'}).`)
       entry.runsOnRender = true
       for (const { name, target } of details.targets) {
@@ -168,6 +179,7 @@ function inspect(declaration: ParsedDeclaration, context: Inspection): ReportEnt
       }
       if (details.writeTo) facts.push(`Writes its result to ${writeFact(details.writeTo, context)}.`)
       break
+    }
     case 'group': {
       const group = describeGroup(details.ids, context.buttons, context.draft)
       facts.push(...group.facts)
@@ -206,7 +218,7 @@ export function checkCancelled(signal?: AbortSignal): void {
   if (signal?.aborted) throw new NoteFieldsError('CANCELLED', 'The call was cancelled.')
 }
 
-export async function noteFields(ports: NotePorts, parser: ParserPort, settings: MetaBindSettings, args: ReturnType<typeof noteFieldsArgs>, signal?: AbortSignal) {
+export async function noteFields(ports: NotePorts, parser: ParserPort, settings: MetaBindSettings, args: ReturnType<typeof noteFieldsArgs>, signal?: AbortSignal, math?: unknown) {
   const { path, text, fromLine = 1 } = args
   const draft = text !== undefined
   if (!ports.noteExists(path)) {
@@ -254,12 +266,12 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
   const buttons = buttonIndex(buttonBlocks, buttonTemplates)
   const frontmatter = new Map<string, unknown>()
   const context: Inspection = {
-    path, draft, settings, buttons,
+    path, draft, settings, buttons, math,
     targets: (source) => {
       if (!frontmatter.has(source)) frontmatter.set(source, ports.frontmatter(source))
       return frontmatter.get(source)
     },
-    ports: { parseYaml: ports.parseYaml, resolveLink: ports.resolveLink, parser, addEvidence },
+    ports: { parseYaml: ports.parseYaml, resolveLink: ports.resolveLink, pluginLoaded: ports.pluginLoaded, parser, addEvidence },
   }
   const entries: ReportEntry[] = []
   const hiddenButtons: { entry: ReportEntry; id: string | undefined; replaced: boolean }[] = []

@@ -86,7 +86,7 @@ export function createBridgeRuntime(ports: BridgePorts, version: string): Bridge
             case 'api_missing': return errorResult('METABIND_API_UNAVAILABLE', 'This Meta Bind version lacks a required parser or settings. Use Meta Bind 1.5.x.')
           }
         }
-        const result = await noteFields(ports, resolved.parser, resolved.settings, input, ctx?.signal)
+        const result = await noteFields(ports, resolved.parser, resolved.settings, input, ctx?.signal, resolved.math)
         checkCancelled(ctx?.signal)
         if (disposed) return retry('DISPOSED', 'Wait for Verbex Meta Bind Bridge to load again.', path)
         return { content: [{ type: 'text', text: result.text }], _meta: { [META_EVIDENCE_PATHS]: result.evidencePaths } }
