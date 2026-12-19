@@ -1,6 +1,6 @@
 {
   "name": "verbex-meta-bind-bridge",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Meta Bind field checker for the Verbex AI agent (agentinterop v1); reads and checks, never writes",
   "private": true,
   "type": "module",
