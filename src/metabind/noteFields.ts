@@ -9,6 +9,8 @@ import { viewStaticCheck } from './viewStaticCheck'
 import { jsDependency } from './dependencies'
 import { nestedBlocks, yamlId } from './nestedBlocks'
 import { buttonActionDiagnostics } from './buttonActionKeys'
+import { writeLoops } from './writeLoops'
+import { trailingCandidate, transferTrailingDiagnostics } from './trailingText'
 
 export const MAX_EVIDENCE_PATHS = 150
 const EXAMPLE_PATH = 'Projects/Alpha.md'
@@ -129,8 +131,8 @@ function inputFacts(details: Extract<NonNullable<ParsedDeclaration['details']>, 
   return [...facts, ...hints]
 }
 
-function inspect(declaration: ParsedDeclaration, context: Inspection): ReportEntry {
-  const diagnostics = [...declaration.diagnostics]
+function inspect(declaration: ParsedDeclaration, context: Inspection, extra: Diagnostic[] = []): ReportEntry {
+  const diagnostics = [...declaration.diagnostics, ...extra]
   const entry: ReportEntry = { declaration, diagnostics, facts: [] }
   const details = declaration.details
   if (!details) return entry
@@ -150,7 +152,7 @@ function inspect(declaration: ParsedDeclaration, context: Inspection): ReportEnt
         return { target: part, value }
       })
       if (details.writeTo) {
-        facts.push(`This VIEW writes its result to ${writeFact(details.writeTo, context)} every time a note containing it is shown.`)
+        facts.push(`This VIEW writes its result to ${writeFact(details.writeTo, context)} whenever a note containing it is shown and the result differs from the stored value.`)
         entry.runsOnRender = true
       }
       if (details.type === 'math') {
@@ -256,6 +258,8 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     }
   }
   const parsed: ParsedDeclaration[] = []
+  const writers: ParsedDeclaration[] = []
+  const candidates = new Map<ParsedDeclaration, ParsedDeclaration>()
   const nested = nestedBlocks(markdown, draft, ports.parseYaml)
   const invalidButtons = new Map<string, number>()
   let scanned = 0
@@ -271,8 +275,11 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     checkCancelled(signal)
     const reportable = draft || declaration.line >= fromLine
     const buttonBlock = declaration.kind === 'button block'
-    if (!reportable && !buttonBlock && (excluded || declaration.kind !== 'BUTTON' || declaration.problem)) continue
+    if (!reportable && !buttonBlock && declaration.kind !== 'VIEW' && declaration.kind !== 'JS view' && (excluded || declaration.kind !== 'BUTTON' || declaration.problem)) continue
     const entry = parseDeclaration(declaration, path, parser, settings)
+    const candidate = trailingCandidate(declaration, path, parser, settings)
+    if (declaration.kind === 'VIEW' || declaration.kind === 'JS view') writers.push(candidate ?? entry)
+    if (reportable && candidate) candidates.set(entry, candidate)
     if (buttonBlock && !entry.details && entry.diagnostics.some(({ level }) => level === 'error')) {
       const id = yamlId(declaration.source, ports.parseYaml)
       if (id && !invalidButtons.has(id)) invalidButtons.set(id, declaration.line)
@@ -283,8 +290,9 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
     }
     if (reportable) parsed.push(entry)
     if (buttonBlock) buttonBlocks.push(entry)
-    if (!excluded) addButtonReferences(entry)
+    if (!excluded && (reportable || buttonBlock || declaration.kind === 'BUTTON')) addButtonReferences(entry)
   }
+  const loops = writeLoops(writers)
   const buttons = buttonIndex(buttonBlocks, buttonTemplates)
   const frontmatter = new Map<string, unknown>()
   const context: Inspection = {
@@ -299,7 +307,13 @@ export async function noteFields(ports: NotePorts, parser: ParserPort, settings:
   const hiddenButtons: { entry: ReportEntry; id: string | undefined; replaced: boolean }[] = []
   for (const declaration of parsed) {
     checkCancelled(signal)
-    const entry = inspect(declaration, context)
+    const candidate = candidates.get(declaration)
+    const entry = inspect(declaration, context, loops.get(candidate ?? declaration))
+    if (candidate) {
+      const temporary = new Set<string>()
+      const inside = inspect(candidate, { ...context, ports: { ...context.ports, addEvidence: (source) => { temporary.add(source) } } })
+      entry.diagnostics.push(...transferTrailingDiagnostics(inside.diagnostics, temporary, evidence, MAX_EVIDENCE_PATHS, addEvidence))
+    }
     entries.push(entry)
     const { details, line } = declaration
     if (details?.kind === 'button' && details.config.hidden === true && !entry.diagnostics.some(({ level }) => level === 'error')) {

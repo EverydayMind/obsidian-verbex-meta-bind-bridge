@@ -363,7 +363,7 @@ describe('note_fields', () => {
     expect(result.isError).toBeUndefined()
     expect(result._meta?.[META_EVIDENCE_PATHS]).toEqual([PATH, OTHER])
     for (const expected of [
-      'This VIEW writes its result to total in Projects/Beta.md every time a note containing it is shown',
+      'This VIEW writes its result to total in Projects/Beta.md whenever a note containing it is shown and the result differs from the stored value',
       'extern → frontmatter progress in Projects/Beta.md', 'Writes its result to total in Projects/Alpha.md',
       'fields inside it bind to the embedding note', 'Tell the user before inserting it.',
     ]) expect(result.content[0].text).toContain(expected)

@@ -2,6 +2,7 @@ export type Kind = 'INPUT' | 'VIEW' | 'BUTTON' | 'button block' | 'JS view' | 'e
 export type Declaration = { line: number; kind: Kind; source: string; inline: boolean; problem?: string }
 
 const FIELD_PREFIX = /\b(INPUT|VIEW|BUTTON)\[/
+export const TRAILING_TEXT_PROBLEM = 'The declaration must end with ]; move any following text (such as %) outside the code.'
 const INLINE_FIELD_START = /^(INPUT|VIEW|BUTTON)\[/i
 const BARE = new RegExp(FIELD_PREFIX, 'g')
 const BLOCKS: ReadonlyMap<string, Kind> = new Map([
@@ -26,7 +27,7 @@ function field(source: string, line: number, inline: boolean): Declaration | und
   }
   const kind = prefix.toUpperCase() as Kind
   const problem = prefix !== kind ? `Use the uppercase prefix ${kind}[.`
-    : !source.endsWith(']') ? 'The declaration must end with ]; move any following text (such as %) outside the code.'
+    : !source.endsWith(']') ? TRAILING_TEXT_PROBLEM
     : undefined
   return { line, source, kind, inline, problem }
 }
