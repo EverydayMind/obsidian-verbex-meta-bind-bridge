@@ -3,6 +3,7 @@ name: Obsidian Meta Bind Guide
 description: Helps write and check Meta Bind input fields, view fields and buttons, and read or change the values they show, through Verbex Meta Bind Bridge.
 trigger_keywords: [meta bind, metabind, meta-bind, input field, view field, "INPUT[", "VIEW[", "BUTTON[", meta-bind-button, slider, toggle, dropdown, button, buttons]
 applies_to: [markdown]
+tools: [update_frontmatter]
 preferred-tools:
   - plg__verbex-meta-bind-bridge__note_fields
 required-plugins: [verbex-meta-bind-bridge, obsidian-meta-bind-plugin]
@@ -44,7 +45,7 @@ When the user wants to try Meta Bind for the first time ("make me a sample", "ho
 ## Workflow
 
 1. To know which fields a note has, their values or what a button does, call `note_fields` with `path`. Do not guess from `read_file`: many mistakes look fine as text.
-2. To add or fix fields: write the Markdown, call `note_fields` with `path` and `text`, fix every line marked `warning` or `error`, and repeat until it says the text is valid. The note must exist first; create it before checking.
+2. To add or fix fields: write the Markdown, call `note_fields` with `path` and `text`, fix every line marked `warning` or `error`, and repeat until it says the text is valid. The note must exist first; create it before checking. Do not insert text that still has an `error`. If you cannot fix it, do not insert it; say what is blocking.
 3. Insert the checked text with the host's file edit tool (it goes through approval). Then call `note_fields` with `path` again. Say that fields were added only after this check.
 4. To change a value a field shows, edit the frontmatter of the note that stores it with `update_frontmatter`. Use a value from the allowed values `note_fields` listed (same spelling, same type: a number for sliders, true/false for toggles). If the field is bound to another note (`Other Note#property`), edit that note.
 5. If the result says a field writes notes or runs JavaScript when shown, tell the user before inserting it.
@@ -56,6 +57,8 @@ Verbex cannot press Meta Bind buttons. Never say you pressed one. Explain what t
 ## Showing syntax in chat
 
 Put Meta Bind syntax only inside a ```` ```text ```` fenced block in your answer. Inline code in a chat answer can become a live field bound to the note that is open.
+
+This rule is for chat answers only. Declarations that must work in a note, and the `text` you check with `note_fields`, go in without an outer fence. A Meta Bind block inside another fence shows as text, not as a button or field (keep only usage examples in a fence).
 
 ## Syntax that works
 
@@ -84,7 +87,7 @@ INPUT[select(option(todo), option(doing), option(done)):status]
 - Put only the declaration inside the backticks. `Status INPUT[...]` with other text before it is not rendered.
 - Bind targets: `property`, `nested.property`, `Other Note#property` (another note, found like a link), `memory^name` (temporary, not saved).
 - VIEW: `{property}` and `{Other Note#property}` inside the expression. Types `math` (default), `text`, `link`, `image`. `VIEW[...][math:property]` **writes** the result to `property` every time the note is shown.
-- Buttons:
+- Buttons (as shown in chat; in a note, leave out the outer `text` fence):
 
 ````text
 ```meta-bind-button
@@ -93,13 +96,29 @@ style: primary
 id: new-meeting
 hidden: true
 actions:
-  - type: templaterCreateNote
-    templateFile: Templates/Meeting.md
+  - type: createNote
     folderPath: Meetings
     fileName: New meeting
 ```
-`BUTTON[new-meeting]`
+```meta-bind-button
+label: Mark done
+style: default
+id: mark-done
+hidden: true
+actions:
+  - type: updateMetadata
+    bindTarget: status
+    evaluate: false
+    value: done
+  - type: updateMetadata
+    bindTarget: done
+    evaluate: false
+    value: true
+```
+`BUTTON[new-meeting, mark-done]`
 ````
+
+One `updateMetadata` action changes one property. It needs `bindTarget`, `evaluate` (`false` to write the value as it is) and `value`. For two properties, use two actions.
 
 `label` and `style` (default, primary, destructive, plain) are required. Action types: `command`, `js`, `inlineJS`, `open`, `input`, `sleep`, `createNote`, `templaterCreateNote`, `runTemplaterFile`, `updateMetadata`, `replaceInNote`, `replaceSelf`, `regexpReplaceInNote`, `insertIntoNote`.
 
@@ -107,7 +126,7 @@ actions:
 
 - Choices are `option(value)`. `select(a, b)` has no choices; Meta Bind only warns.
 - Ranges are `minValue`, `maxValue`, `stepSize`. `min(0)` is ignored.
-- `createNote` takes no template. A template needs `templaterCreateNote` and the Templater plugin. Unknown keys such as `template:` are dropped silently.
+- `createNote` takes no template. Unknown keys such as `template:` are dropped silently. `templaterCreateNote` (`templateFile`) creates from a template and works only in a vault where the Templater plugin is on. When `note_fields` says Templater is missing, tell the user and offer `createNote` without a template, or Verbex `create_from_template` (through approval).
 - `hidden: true` hides the button block itself. The button then shows only where a `` `BUTTON[id]` `` line in the same note names its id; add the id to that line, or leave `hidden` out.
 - `js`, `inlineJS`, JS view fields and `updateMetadata` with `evaluate: true` need the JS Engine plugin and Meta Bind's JavaScript setting (off by default).
 - Choice values must match the values the notes really use. Check them with `find_by_property` (`fields` shows the value distribution).
