@@ -1,0 +1,38 @@
+.verbex-meta-bind-bridge-view .verbex-meta-bind-bridge-tabs {
+  display: flex;
+  gap: var(--size-4-2);
+}
+
+.verbex-meta-bind-bridge-view .verbex-meta-bind-bridge-row {
+  border-bottom: var(--border-width) solid var(--background-modifier-border);
+  padding: var(--size-4-2) 0;
+}
+
+.verbex-meta-bind-bridge-view .verbex-meta-bind-bridge-guide {
+  white-space: pre-wrap;
+}
+
+.verbex-meta-bind-bridge-view [hidden] {
+  display: none;
+}
+
+.verbex-meta-bind-bridge-view .verbex-meta-bind-bridge-row button {
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+.verbex-meta-bind-bridge-view .verbex-meta-bind-bridge-row-error,
+.verbex-meta-bind-bridge-view .verbex-meta-bind-bridge-row-warning {
+  border-left: 3px solid var(--text-error);
+  padding-left: var(--size-4-2);
+}
+
+.verbex-meta-bind-bridge-view .verbex-meta-bind-bridge-row-warning { border-left-color: var(--text-warning); }
+.verbex-meta-bind-bridge-view .verbex-meta-bind-bridge-banner { background: var(--background-secondary); padding: var(--size-4-2); }
+.verbex-meta-bind-bridge-view pre { background: var(--code-background); }
+.verbex-meta-bind-bridge-view table { font-size: var(--font-ui-small); }
+.verbex-meta-bind-bridge-view th, .verbex-meta-bind-bridge-view td { padding: var(--size-2-1) var(--size-4-2); }

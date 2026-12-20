@@ -22,6 +22,7 @@ export function validateRelease({ manifest, pkg, versions, tracked, pending = []
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [manifest, pkg, versions] = await Promise.all(['manifest.json', 'package.json', 'versions.json'].map(async path => JSON.parse(await readFile(path, 'utf8'))))
+  await readFile('styles.css', 'utf8')
   const notes = releaseNotesPath(manifest.version)
   const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean)
   // Untagged local checks can run before the release notes are committed.

@@ -5,6 +5,8 @@ import { ANSWER_CHECK_CONTRACT } from '../contracts/agentinterop/answer-check-v1
 import { SAVED_NOTE_HINT_CONTRACT } from '../contracts/agentinterop/saved-note-hint-v1/protocol'
 import { AGENT_CAPABILITY_PROVIDER, PROVIDERS_CHANGED_EVENT } from './provider/protocol'
 import { BridgeSettingTab } from './settings/settingTab'
+import { installHumanView } from './human/checkView'
+import type { BridgePorts } from './provider/provider'
 
 const NEEDS_NEWER_VERBEX = {
   en: 'Verbex Meta Bind Bridge needs a newer Verbex.',
@@ -32,7 +34,7 @@ export default class VerbexMetaBindBridge extends Plugin {
       const file = app.vault.getAbstractFileByPath(path)
       return file instanceof TFile && file.extension.toLowerCase() === 'md' ? file : undefined
     }
-    this.runtime = createBridgeRuntime({
+    const ports: BridgePorts = {
       hostSupported: () => hostSupport(app) === 'supported',
       answerCheckSupported: () => contractSupport(app, ANSWER_CHECK_CONTRACT) === 'supported',
       savedNoteHintSupported: () => contractSupport(app, SAVED_NOTE_HINT_CONTRACT) === 'supported',
@@ -59,7 +61,9 @@ export default class VerbexMetaBindBridge extends Plugin {
         const name = link.split('#', 1)[0]
         return name ? app.metadataCache.getFirstLinkpathDest(name, source)?.path : undefined
       },
-    }, this.manifest.version)
+    }
+    this.runtime = createBridgeRuntime(ports, this.manifest.version)
+    installHumanView(this, ports)
     Object.defineProperty(this, AGENT_CAPABILITY_PROVIDER, {
       value: this.runtime.provider, configurable: true, enumerable: false, writable: false,
     })
