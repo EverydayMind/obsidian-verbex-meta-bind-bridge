@@ -159,8 +159,9 @@ export class CheckView extends ItemView {
     for (const topic of Object.values(CONTENT)) for (const block of topic.blocks) if (block.kind === 'example') structured.set(block.example, checkExampleVerdict(block.example, resolved.parser, this.ports, env))
     const model = helpModel({ topic: this.state.topic ?? 'overview', name: this.state.name, env, verdicts: structured, locale, labels: t })
     root.createEl('h3', { text: t.helpTopics })
-    for (const topic of model.topics) this.button(root, topic.text, () => { this.state.topic = topic.id; this.state.name = undefined; this.render() })
-    const search = root.createEl('input', { attr: { placeholder: t.helpSearch, 'aria-label': t.helpSearch } })
+    const current = this.state.topic ?? 'overview'
+    for (const topic of model.topics) this.button(root, topic.text, () => { this.state.topic = topic.id; this.state.name = undefined; this.render() }).toggleClass('mod-cta', topic.id === current && !this.state.name)
+    const search = root.createEl('input', { cls: 'verbex-meta-bind-bridge-search', attr: { type: 'search', placeholder: t.helpSearch, 'aria-label': t.helpSearch } })
     search.value = this.state.name ?? ''
     search.addEventListener('change', () => { this.state.name = search.value.trim() || undefined; this.render() })
     const environment = root.createEl('table'); environment.createEl('caption', { text: t.environment })
