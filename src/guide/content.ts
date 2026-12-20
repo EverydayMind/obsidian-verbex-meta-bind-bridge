@@ -14,7 +14,8 @@ export type ExampleCheck = 'parse' | 'otherNote' | 'template' | 'buttonId' | 'fo
 export type Example = { text: string; place: 'inline' | 'block'; check: ExampleCheck; language?: 'meta-bind' | 'meta-bind-button' | 'meta-bind-js-view' | 'meta-bind-embed'; template?: string }
 
 export type Block =
-  | { kind: 'text'; text: Localized }
+  // human: the label in src/human/text.ts that the help panel shows instead of this line (the line names a tool call or a tool).
+  | { kind: 'text'; text: Localized; human?: 'helpByName' | 'helpCheckOneNote' }
   | { kind: 'example'; example: Example; caption?: Localized }
   // A list generated from facts.ts.
   | { kind: 'list'; list: 'inputTypes' | 'inputArguments' | 'viewTypes' | 'viewArguments' | 'buttonActions' | 'buttonStyles' | 'settings' }
@@ -25,7 +26,7 @@ export type Block =
 
 export type Topic = { title: Localized; blocks: Block[] }
 
-const t = (en: string, ko: string): Block => ({ kind: 'text', text: { en, ko } })
+const t = (en: string, ko: string): Extract<Block, { kind: 'text' }> => ({ kind: 'text', text: { en, ko } })
 const ex = (text: string, check: ExampleCheck = 'parse', caption?: Localized): Block => ({ kind: 'example', example: { text, place: 'inline', check }, caption })
 const block = (language: NonNullable<Example['language']>, text: string, check: ExampleCheck, caption?: Localized): Block =>
   ({ kind: 'example', example: { text, place: 'block', check, language }, caption })
@@ -72,7 +73,7 @@ export const CONTENT: Record<TopicId, Topic> = {
       ex('INPUT[toggle(onValue(yes), offValue(no)):approved]'),
       ex('INPUT[number(placeholder(0)):budget]'),
       ex('INPUT[date:due]'),
-      t('Ask with name for one type or argument, for example {"topic":"inputs","name":"slider"}.', '종류나 인자 하나는 name으로 묻습니다. 예: {"topic":"inputs","name":"slider"}.'),
+      { ...t('Ask with name for one type or argument, for example {"topic":"inputs","name":"slider"}.', '종류나 인자 하나는 name으로 묻습니다. 예: {"topic":"inputs","name":"slider"}.'), human: 'helpByName' },
     ],
   },
   bind_targets: {
@@ -193,9 +194,9 @@ export const CONTENT: Record<TopicId, Topic> = {
         '5. frontmatter 값 자리의 선언은 그려지지 않고 속성 값만 망가집니다: 필드는 본문에 씁니다.'),
       { kind: 'needs', what: { en: '6. JavaScript features', ko: '6. JavaScript 기능' }, dependency: 'js' },
       { kind: 'needs', what: { en: '7. Templater button actions', ko: '7. Templater 버튼 동작' }, dependency: 'templater-obsidian' },
-      { kind: 'needs', what: { en: '8. optionQuery choices', ko: '8. optionQuery 선택지' }, dependency: 'dataview' },
+      { kind: 'needs', what: { en: '8. optionQuery choices of suggester, listSuggester and inlineListSuggester', ko: '8. suggester·listSuggester·inlineListSuggester의 optionQuery 선택지' }, dependency: 'dataview' },
       t('9. A view that writes to a property it reads is a dependency loop; the note can stop responding.', '9. 자기가 읽는 속성에 쓰는 보기는 의존 고리입니다. 노트가 멈출 수 있습니다.'),
-      t('To find the exact problem in one note, check that note with note_fields.', '노트 하나의 정확한 문제는 note_fields로 그 노트를 검사합니다.'),
+      { ...t('To find the exact problem in one note, check that note with note_fields.', '노트 하나의 정확한 문제는 note_fields로 그 노트를 검사합니다.'), human: 'helpCheckOneNote' },
     ],
   },
 }
@@ -217,6 +218,17 @@ export const SETTING_NOTES: Record<string, Localized> = {
 }
 
 // One sentence per entry for name lookups; the facts (inline, arguments, keys, defaults) come from facts.ts.
+// G6: what optionQuery needs (ARGUMENT_NEEDS in facts.ts), named in the input entries of those types and in the optionQuery entry.
+export const OPTION_QUERY_NEEDS: { input: Localized; arg: Localized } = {
+  input: { en: 'optionQuery choices', ko: 'optionQuery 선택지' },
+  arg: { en: 'optionQuery choices of suggester, listSuggester and inlineListSuggester', ko: 'suggester·listSuggester·inlineListSuggester의 optionQuery 선택지' },
+}
+// G6: optionQuery of imageSuggester and imageListSuggester (Meta Bind 1.5.1 reads the folder from the vault, no Dataview).
+export const IMAGE_OPTION_QUERY_NOTE: Localized = {
+  en: 'A folder in double quotes, such as "images" ("" for the whole vault); the images in it and in its subfolders are the choices. Needs no Dataview.',
+  ko: '큰따옴표로 감싼 폴더(예: "images", 볼트 전체는 ""). 그 폴더와 하위 폴더의 그림이 선택지. Dataview가 필요 없음.',
+}
+
 export const ENTRY_NOTES: Record<string, Localized> = {
   'input:toggle': { en: 'An on/off switch.', ko: '켜고 끄는 스위치.' },
   'input:slider': { en: 'A handle dragged along a range of numbers.', ko: '수 범위를 끌어 고르는 손잡이.' },

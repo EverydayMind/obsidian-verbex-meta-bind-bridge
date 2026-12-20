@@ -64,3 +64,29 @@ it('names topics by their labels in the help text', () => {
     expect(text).toContain(TEXT[locale].topics.troubleshooting)
   }
 })
+
+import { ENTRY_NOTES } from '../src/guide/content'
+import { SETTINGS } from '../src/guide/facts'
+it('removes internal identifiers from human help text', () => {
+  const on: GuideEnvironment = { dependencies: { 'templater-obsidian': { state: 'on', version: '1.0' }, dataview: { state: 'on', version: '1.0' }, 'js-engine': { state: 'on', version: '1.0' } }, settings: { enableJs: true } }
+  for (const environment of [env, on]) for (const locale of ['en', 'ko'] as const) for (const item of [...TOPICS.map(topic => ({ topic, name: undefined })), ...ENTRIES]) {
+    const blocks = helpModel({ topic: item.topic, name: item.name, env: environment, verdicts: new Map(), locale, labels: TEXT[locale] }).blocks
+    const text = blocks.map(b => b.kind === 'example' ? [b.caption, b.verdict].join(' ') : b.text).join('\n')
+    for (const key of Object.keys(SETTINGS)) expect(text, `${item.topic}/${item.name}/${locale}`).not.toMatch(new RegExp(`(^|[^A-Za-z0-9_])${key}([^A-Za-z0-9_]|$)`))
+    expect(text).not.toContain('note_fields')
+    expect(text).not.toContain('meta_bind_guide')
+    expect(text).not.toContain('{"')
+  }
+})
+it('uses localized help labels and argument notes', () => {
+  const text = (topic: typeof TOPICS[number], locale: 'en' | 'ko', name?: string) => helpModel({ topic, name, env, verdicts: new Map(), locale, labels: TEXT[locale] }).blocks.map(b => b.text).join('\n')
+  for (const locale of ['en', 'ko'] as const) {
+    expect(text('inputs', locale)).toContain(TEXT[locale].helpByName)
+    expect(text('troubleshooting', locale)).toContain(TEXT[locale].helpCheckOneNote(TEXT[locale].commandCheckNote))
+  }
+  expect(text('inputs', 'en', 'date')).toContain('"Date format"')
+  expect(text('inputs', 'en', 'date')).not.toContain('preferredDateFormat')
+  expect(text('javascript', 'en')).toContain('"Enable JavaScript"')
+  expect(text('inputs', 'ko', 'suggester')).toContain(`- optionQuery: ${ENTRY_NOTES['arg:optionQuery'].ko}`)
+  expect(text('inputs', 'ko', 'suggester')).toContain(TEXT.ko.relatedInputs('select, inlineSelect'))
+})

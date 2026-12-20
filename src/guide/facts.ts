@@ -30,6 +30,17 @@ export const INPUT_TYPES: Record<string, InputType> = {
   dateTime: { inline: true, stores: 'datetime' },
 }
 
+// Meta Bind 1.5.1: the suggester options function (FW) calls checkDependency('dataview') when optionQuery is given, and
+// shows "Dataview needs to be installed and enabled to use suggest option queries." when it fails. The image suggesters use
+// another function (AW) that reads the folder in double quotes, with its subfolders (kW), from the vault without Dataview.
+export const ARGUMENT_NEEDS = { optionQuery: { dependency: 'dataview', types: ['suggester', 'listSuggester', 'inlineListSuggester'] } } as const
+export const INPUT_FAMILIES: string[][] = [
+  ['date', 'datePicker', 'dateTime', 'time'], ['number', 'slider', 'progressBar'],
+  ['text', 'textArea', 'editor'], ['select', 'inlineSelect', 'suggester'],
+  ['multiSelect', 'listSuggester', 'inlineListSuggester'], ['list', 'inlineList'],
+  ['imageSuggester', 'imageListSuggester'],
+]
+
 export type ArgumentValue = { name: string; allowed?: string[] }
 export type Argument = {
   // Input types the argument applies to; undefined means every input type.

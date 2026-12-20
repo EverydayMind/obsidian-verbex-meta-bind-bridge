@@ -1,6 +1,6 @@
 import { actions } from '../metabind/buttonActionKeys'
-import { CONTENT, ENTRY_NOTES, SETTING_NOTES, type Block, type Example, type TopicId } from './content'
-import { ACTION_NEEDS, BUTTON_STYLES, DEPENDENCIES, INPUT_ARGUMENTS, INPUT_TYPES, SETTINGS, VIEW_ARGUMENTS, VIEW_TYPES, type Argument, type DependencyId } from './facts'
+import { CONTENT, ENTRY_NOTES, SETTING_NOTES, IMAGE_OPTION_QUERY_NOTE, OPTION_QUERY_NEEDS, type Block, type Example, type TopicId } from './content'
+import { ACTION_NEEDS, ARGUMENT_NEEDS, INPUT_FAMILIES, BUTTON_STYLES, DEPENDENCIES, INPUT_ARGUMENTS, INPUT_TYPES, SETTINGS, VIEW_ARGUMENTS, VIEW_TYPES, type Argument, type DependencyId } from './facts'
 import type { DisplayList, GuideEnvironment } from './environment'
 import { lookup } from './lookup'
 
@@ -36,7 +36,7 @@ function dep(env: GuideEnvironment, id: DependencyId, header: boolean): string {
   const x = env.dependencies[id]
   return x.state === 'off' ? header ? 'not on (not installed or turned off)' : 'not on in this vault' : x.state === 'older' ? `on, but older than Meta Bind needs (${x.minimum})` : `on (${x.version ?? 'unknown'})`
 }
-export type GuidePart = { kind: 'entry'; name: string; note: string; text: string } | { kind: 'action'; name: string; keys: string; need?: DependencyId | 'js'; text: string } | { kind: 'setting'; key: string; text: string } | { kind: 'needs'; what: import('./content').Localized; dependency: DependencyId | 'js'; text: string } | { kind: 'line'; text: string } | { kind: 'missing'; name: string; closest: string[] } | { kind: 'list'; list: Extract<Block, {kind:'list'}>['list']; full: string; short: string } | { kind: 'example'; example: Example; caption?: string; verdict: string }
+export type GuidePart = { kind: 'entry'; name: string; note: string; text: string } | { kind: 'action'; name: string; keys: string; need?: DependencyId | 'js'; text: string } | { kind: 'setting'; key: string; text: string } | { kind: 'needs'; what: import('./content').Localized; dependency: DependencyId | 'js'; text: string } | { kind: 'line'; text: string; human?: Extract<Block, {kind: 'text'}>['human'] } | { kind: 'args'; items: { name: string; note: string }[]; text: string } | { kind: 'related'; names: string[]; text: string } | { kind: 'missing'; name: string; closest: string[] } | { kind: 'list'; list: Extract<Block, {kind:'list'}>['list']; full: string; short: string } | { kind: 'example'; example: Example; caption?: string; verdict: string }
 
 export function guideParts(input: {topic: TopicId; name?: string}, env: GuideEnvironment, verdicts: Verdicts, locale: 'en' | 'ko'): { header: string[]; parts: GuidePart[]; omitted: number } {
   const found = lookup(input.topic, input.name)
@@ -44,7 +44,8 @@ export function guideParts(input: {topic: TopicId; name?: string}, env: GuideEnv
   if (env.metaBindVersion && !env.metaBindVersion.startsWith('1.5.')) header.push(`This guide was written for Meta Bind 1.5; installed ${env.metaBindVersion} may differ \u2014 the examples were still checked with the installed parser.`)
   let omitted = 0
   const parts: GuidePart[] = []
-  const line = (text: string) => parts.push({ kind: 'line', text })
+  const line = (text: string, human?: Extract<Block, {kind: 'text'}>['human']) => parts.push({ kind: 'line', text, ...(human ? { human } : {}) })
+  const argumentNeeds = (what: import('./content').Localized) => { const dependency = ARGUMENT_NEEDS.optionQuery.dependency; parts.push({ kind: 'needs', what, dependency, text: `${what[locale]} needs ${DEPENDENCIES[dependency].name} \u2014 ${dep(env, dependency, false)}.` }) }
   const renderExample = (b: Extract<Block, {kind:'example'}>) => {
     const verdict = verdicts.get(b.example)
     if (verdict === undefined) { omitted++; return }
@@ -56,14 +57,22 @@ export function guideParts(input: {topic: TopicId; name?: string}, env: GuideEnv
     if (e.kind === 'setting') parts.push({ kind: 'setting', key: e.name, text: setting(e.name, env, locale) })
     else {
       parts.push({ kind: 'entry', name: e.name, note: ENTRY_NOTES[e.key][locale], text: `${e.kind} ${e.name}: ${ENTRY_NOTES[e.key][locale]}` })
-      if (e.kind === 'input') { const f = INPUT_TYPES[e.name]; line(`${f.inline ? 'inline' : 'block only'}; stores ${stores(e.name)}; arguments: ${argsFor(e.name)}.`) }
+      if (e.kind === 'input') {
+        const f = INPUT_TYPES[e.name]; line(`${f.inline ? 'inline' : 'block only'}; stores ${stores(e.name)}; arguments: ${argsFor(e.name)}.`)
+        const items = argsFor(e.name).split(', ').map(name => ({ name, note: (name === 'optionQuery' && ['imageSuggester', 'imageListSuggester'].includes(e.name) ? IMAGE_OPTION_QUERY_NOTE : ENTRY_NOTES['arg:' + name])[locale] }))
+        parts.push({ kind: 'args', items, text: items.map(({ name, note }) => `- ${name}: ${note}`).join('\n') })
+        if ((ARGUMENT_NEEDS.optionQuery.types as readonly string[]).includes(e.name)) argumentNeeds(OPTION_QUERY_NEEDS.input)
+        const family = INPUT_FAMILIES.find(group => group.includes(e.name))
+        if (family) { const names = family.filter(name => name !== e.name); parts.push({ kind: 'related', names, text: `Related inputs: ${names.join(', ')}.` }) }
+      }
       if (e.kind === 'arg' || e.kind === 'viewarg') { const a = (e.kind === 'arg' ? INPUT_ARGUMENTS : VIEW_ARGUMENTS)[e.name]; line(`Applies to: ${a.types?.join(', ') ?? 'all types'}; values: ${forms(a)}.`) }
+      if (e.kind === 'arg' && e.name === 'optionQuery') { argumentNeeds(OPTION_QUERY_NEEDS.arg); line(`imageSuggester, imageListSuggester: ${IMAGE_OPTION_QUERY_NOTE[locale]}`) }
       if (e.kind === 'action') { const [required, optional] = actions[e.name]; const need = ACTION_NEEDS[e.name]; const needs = need === 'js' ? `Needs ${DEPENDENCIES['js-engine'].name} \u2014 ${dep(env, 'js-engine', false)}, and Meta Bind JavaScript (enableJs) \u2014 ${display(env.settings.enableJs)}.` : need ? `Needs ${DEPENDENCIES[need].name} \u2014 ${dep(env, need, false)}.` : 'Needs only Meta Bind.'; const keys = `Keys: ${required.join(', ')}${optional.length ? `; optional ${optional.join(', ')}` : ''}.`; parts.push({ kind: 'action', name: e.name, keys, ...(need ? { need } : {}), text: `${keys} ${needs}` }) }
     }
     for (const other of found.also ?? []) line(`Also: ${other.topic}/${other.name}`)
     for (const block of CONTENT[found.topic].blocks) if (block.kind === 'example' && new RegExp(`(^|[^A-Za-z0-9_])${e.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Za-z0-9_]|$)`).test(block.example.text)) renderExample(block)
   } else for (const block of CONTENT[found.topic].blocks) {
-    if (block.kind === 'text') line(block.text[locale])
+    if (block.kind === 'text') line(block.text[locale], block.human)
     else if (block.kind === 'example') renderExample(block)
     else if (block.kind === 'setting') parts.push({ kind: 'setting', key: block.key, text: setting(block.key, env, locale) })
     else if (block.kind === 'list') { parts.push({ kind: 'list', list: block.list, full: lists(block.list, env, locale).join('\n'), short: lists(block.list, env, locale, true).join('\n') }) }
@@ -75,7 +84,7 @@ export function guideParts(input: {topic: TopicId; name?: string}, env: GuideEnv
 export function renderGuide(input: {topic: TopicId; name?: string}, env: GuideEnvironment, verdicts: Verdicts, locale: 'en' | 'ko'): string {
   const { header, parts, omitted } = guideParts(input, env, verdicts, locale)
   const body = parts.map(part => {
-    if (part.kind === 'line' || part.kind === 'setting' || part.kind === 'needs' || part.kind === 'entry' || part.kind === 'action') return part.text
+    if (part.kind === 'line' || part.kind === 'args' || part.kind === 'related' || part.kind === 'setting' || part.kind === 'needs' || part.kind === 'entry' || part.kind === 'action') return part.text
     if (part.kind === 'missing') return `No entry named "${part.name}" in ${input.topic}${part.closest.length ? `; closest: ${part.closest.join(', ')}` : ''}.`
     if (part.kind === 'list') return part.full
     const ex = part.example.place === 'inline' ? `\`${part.example.text}\` \u2014 ${part.verdict}` : `\`\`\`${part.example.language}\n${part.example.text}\n\`\`\`\n\u2014 ${part.verdict}`

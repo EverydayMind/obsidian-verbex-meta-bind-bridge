@@ -81,7 +81,8 @@ function legacyRenderGuide(input: {topic: TopicId; name?: string}, env: GuideEnv
 
 
 import { describe, expect, it } from 'vitest'
-import { TOPICS } from '../src/guide/content'
+import { TOPICS, IMAGE_OPTION_QUERY_NOTE, OPTION_QUERY_NEEDS } from '../src/guide/content'
+import { ARGUMENT_NEEDS, INPUT_FAMILIES } from '../src/guide/facts'
 import { ENTRIES } from '../src/guide/lookup'
 import { renderGuide } from '../src/guide/render'
 import { checkExample } from '../src/guide/examples'
@@ -100,7 +101,27 @@ describe('guide rendering compatibility', () => {
     for (const topic of Object.values(CONTENT)) for (const block of topic.blocks) if (block.kind === 'example') verdicts.set(block.example, checkExample(block.example, resolved.parser, p, env))
     const names = [undefined, ...ENTRIES.map(e => e.name), ...TOPICS, 'meta-bind', 'meta-bind-button', 'meta-bind-js-view', 'meta-bind-embed', 'not-a-real-entry']
     for (const topic of TOPICS) for (const locale of ['en', 'ko'] as const) for (const name of names) {
-      expect(renderGuide({ topic, name }, env, verdicts, locale), `${topic}/${locale}/${name}`).toBe(legacyRenderGuide({ topic, name }, env, verdicts, locale))
+      let actual = renderGuide({ topic, name }, env, verdicts, locale)
+      const entry = lookup(topic, name).entry
+      const added: string[] = []
+      if (entry?.kind === 'input') {
+        const args = Object.entries(INPUT_ARGUMENTS).filter(([, a]) => !a.types || a.types.includes(entry.name)).map(([n]) => n)
+        added.push(...args.map(n => `- ${n}: ${(n === 'optionQuery' && ['imageSuggester', 'imageListSuggester'].includes(entry.name) ? IMAGE_OPTION_QUERY_NOTE : ENTRY_NOTES['arg:' + n])[locale]}`))
+        if ((ARGUMENT_NEEDS.optionQuery.types as readonly string[]).includes(entry.name)) added.push(`${OPTION_QUERY_NEEDS.input[locale]} needs Dataview \u2014 ${dep(env, 'dataview', false)}.`)
+        const family = INPUT_FAMILIES.find(f => f.includes(entry.name))
+        if (family) added.push(`Related inputs: ${family.filter(n => n !== entry.name).join(', ')}.`)
+      } else if (entry?.kind === 'arg' && entry.name === 'optionQuery') {
+        added.push(`${OPTION_QUERY_NEEDS.arg[locale]} needs Dataview \u2014 ${dep(env, 'dataview', false)}.`, `imageSuggester, imageListSuggester: ${IMAGE_OPTION_QUERY_NOTE[locale]}`)
+      }
+      if (added.length) {
+        const lines = actual.split('\n')
+        const anchor = lines.findIndex(line => entry?.kind === 'input' ? /^(inline|block only); stores /.test(line) : line.startsWith('Applies to:'))
+        expect(anchor, `${topic}/${locale}/${name}`).toBeGreaterThanOrEqual(0)
+        expect(lines.slice(anchor + 1, anchor + 1 + added.length)).toEqual(added)
+        lines.splice(anchor + 1, added.length)
+        actual = lines.join('\n')
+      }
+      expect(actual, `${topic}/${locale}/${name}`).toBe(legacyRenderGuide({ topic, name }, env, verdicts, locale))
     }
   })
 })

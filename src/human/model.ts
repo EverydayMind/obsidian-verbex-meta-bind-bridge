@@ -4,7 +4,7 @@ import { TOPICS, SETTING_NOTES, type Example, type TopicId } from '../guide/cont
 import { guideParts } from '../guide/render'
 import type { GuideEnvironment } from '../guide/environment'
 import type { ExampleVerdict } from '../guide/examples'
-import { DEPENDENCIES, type DependencyId } from '../guide/facts'
+import { DEPENDENCIES, SETTINGS, type DependencyId } from '../guide/facts'
 import type { HumanText } from './text'
 
 export type Problem = { text: string; frame?: string }
@@ -59,15 +59,20 @@ export function helpModel(input: { topic: TopicId; name?: string; env: GuideEnvi
   }
   // The guide names topics by id ("Topic inputs", "Other topics: templates, …"); people see the topic buttons' names.
   const topicWords = (s: string) => s.replace(/((?:[Tt]opics?|\uC8FC\uC81C):?\s)([a-z_]+(?:, [a-z_]+)*)/g, (_, lead: string, ids: string) => lead + ids.split(', ').map(id => (TOPICS as readonly string[]).includes(id) ? t.topics[id] : id).join(', '))
+  const settingWords = (s: string) => s.replace(new RegExp(`(^|[^A-Za-z0-9_])(${Object.keys(SETTINGS).join('|')})(?=$|[^A-Za-z0-9_])`, 'g'), (_, lead: string, key: string) => `${lead}"${t.settingName[key]}"`)
+  const words = (s: string) => settingWords(topicWords(s))
   const blocks: HelpBlock[] = parts.map(p => {
     if (p.kind === 'missing') return { kind: 'missing', text: t.helpNoMatch(p.name), closest: p.closest }
     if (p.kind === 'example') { const v = input.verdicts.get(p.example); return { kind: 'example', text: p.example.text, caption: p.caption, verdict: v ? t.verdict[v.code] + (v.code === 'warning' && v.detail ? `: ${v.detail}` : '') : undefined } }
     if (p.kind === 'setting') return { kind: 'setting', text: settingText(p.key) }
     if (p.kind === 'list' && p.list === 'settings') return { kind: 'setting', text: Object.keys(SETTING_NOTES).map(settingText).join('\n') }
-    if (p.kind === 'needs') return { kind: 'line', text: needs(p.what[locale], p.dependency) }
-    if (p.kind === 'entry') return { kind: 'line', text: `${p.name}: ${p.note}` }
+    if (p.kind === 'needs') return { kind: 'line', text: needs(words(p.what[locale]), p.dependency) }
+    if (p.kind === 'entry') return { kind: 'line', text: words(`${p.name}: ${p.note}`) }
+    if (p.kind === 'related') return { kind: 'line', text: t.relatedInputs(p.names.join(', ')) }
+    if (p.kind === 'args') return { kind: 'line', text: words(p.text) }
+    if (p.kind === 'line' && p.human) return { kind: 'line', text: p.human === 'helpByName' ? t.helpByName : t.helpCheckOneNote(t.commandCheckNote) }
     if (p.kind === 'action') return { kind: 'line', text: `${p.keys}\n${p.need ? needs(p.name, p.need) : t.needsOnlyMetaBind}` }
-    return { kind: 'line', text: p.kind === 'list' ? p.full : topicWords(p.text) }
+    return { kind: 'line', text: p.kind === 'list' ? p.full : words(p.text) }
   })
   return { topics: TOPICS.map(id => ({ id, text: t.topics[id] })), environment, blocks }
 }
