@@ -56,3 +56,11 @@ it('says what a button action needs in words', () => {
   expect(text('updateMetadata', 'ko')).toContain(TEXT.ko.needsOnlyMetaBind)
   expect(text('templaterCreateNote', 'ko', on)).toContain(TEXT.ko.needsLine('templaterCreateNote', 'Templater', TEXT.ko.envOn))
 })
+
+it('names topics by their labels in the help text', () => {
+  for (const locale of ['en', 'ko'] as const) {
+    const text = helpModel({ topic: 'overview', env, verdicts: new Map(), locale, labels: TEXT[locale] }).blocks.map(b => b.text).join('\n')
+    expect(text).not.toMatch(/(?:[Tt]opics?|\uC8FC\uC81C):? (?:overview|inputs|bind_targets|views|buttons|templates|javascript|settings|troubleshooting)\b/)
+    expect(text).toContain(TEXT[locale].topics.troubleshooting)
+  }
+})

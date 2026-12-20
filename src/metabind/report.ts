@@ -3,7 +3,8 @@ import type { Diagnostic, ParsedDeclaration } from './parse'
 const BUDGET = 10_000
 export const CORRECTED_MARKDOWN = '<corrected Markdown>'
 export const SAME_TEXT = '<the same text>'
-export type ReportEntry = { declaration: ParsedDeclaration; diagnostics: Diagnostic[]; facts: string[]; runsOnRender?: boolean; excludeFromFix?: boolean }
+// hints repeats the fix suggestions that are also the last facts, for readers that show them next to the problems.
+export type ReportEntry = { declaration: ParsedDeclaration; diagnostics: Diagnostic[]; facts: string[]; hints?: string[]; runsOnRender?: boolean; excludeFromFix?: boolean }
 
 function clip(text: string, max: number): string {
   const line = text.replace(/\r\n?|\n/g, '\\n')

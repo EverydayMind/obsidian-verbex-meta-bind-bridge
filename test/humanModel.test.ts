@@ -30,7 +30,7 @@ describe('check model', () => {
     const m = model([entry(1, 'error', 'x'.repeat(121))])
     expect(m.rows[0].title).toBe('x'.repeat(121))
     expect(m.rows[0].label).toContain('x'.repeat(120) + '\u2026')
-    expect(m.rows[0].problems).toEqual(['See Other'])
+    expect(m.rows[0].problems).toEqual([{ text: 'See Other' }])
     expect(m.rows[0].facts).toEqual(['Other'])
   })
   it('copies only problem rows', () => {
@@ -77,4 +77,12 @@ it('uses the localized word for every field kind', () => {
     const item = entry(1, 'error'); item.declaration.kind = kind
     expect(model([item]).rows[0].label).toContain(`\u00b7 ${TEXT.en.kind[kind]} \u00b7`)
   }
+})
+
+it('shows fix hints with the problems and Meta Bind code frames apart', () => {
+  const item = { declaration: { line: 4, kind: 'INPUT', source: 'INPUT[toogle:done]' }, diagnostics: [{ level: 'error', effect: 'Unknown type.', position: '1 | INPUT[toogle:done]\n          ^^^^^^' }], facts: ['Input type: invalid.', 'Did you mean toggle?'], hints: ['Did you mean toggle?'] }
+  const m = checkModel({ inspection: { path: 'N.md', entries: [item], evidencePaths: ['N.md'] } as unknown as NoteInspection, shown: 100, showOk: false, checking: false, labels: TEXT.en })
+  expect(m.rows[0].problems).toEqual([{ text: 'Unknown type.', frame: '1 | INPUT[toogle:done]\n          ^^^^^^' }, { text: 'Did you mean toggle?' }])
+  expect(m.rows[0].facts).toEqual(['Input type: invalid.'])
+  expect(copyText(m)).toBe('- L4 INPUT[toogle:done] \u2014 Unknown type.; Did you mean toggle?')
 })

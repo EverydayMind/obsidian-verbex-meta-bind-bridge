@@ -36,3 +36,4 @@
 .verbex-meta-bind-bridge-view pre { background: var(--code-background); }
 .verbex-meta-bind-bridge-view table { font-size: var(--font-ui-small); }
 .verbex-meta-bind-bridge-view th, .verbex-meta-bind-bridge-view td { padding: var(--size-2-1) var(--size-4-2); }
+.verbex-meta-bind-bridge-view .verbex-meta-bind-bridge-frame { font-size: var(--font-ui-smaller); white-space: pre; overflow-x: auto; margin: 0 0 var(--size-4-2); }

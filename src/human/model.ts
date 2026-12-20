@@ -7,6 +7,7 @@ import type { ExampleVerdict } from '../guide/examples'
 import { DEPENDENCIES, type DependencyId } from '../guide/facts'
 import type { HumanText } from './text'
 
+export type Problem = { text: string; frame?: string }
 type Banner = 'changed' | 'renamed' | 'deleted' | 'boundChanged'
 const level = (e: ReportEntry): 'error' | 'warning' | 'ok' => e.diagnostics.some(d => d.level === 'error') ? 'error' : e.diagnostics.length ? 'warning' : 'ok'
 const name = (path: string) => path.split('/').pop()?.replace(/\.md$/i, '') ?? ''
@@ -15,12 +16,12 @@ export function checkModel(input: { inspection: NoteInspection; lines?: [number,
   const visible = (s: string) => [...inspection.evidencePaths].sort((a, b) => b.length - a.length).reduce((v, p) => v.split(p).join(name(p)), s)
   const entries = inspection.entries.filter(e => !lines || e.declaration.line >= lines[0] && e.declaration.line <= lines[1]).sort((a, b) => ['error', 'warning', 'ok'].indexOf(level(a)) - ['error', 'warning', 'ok'].indexOf(level(b)))
   const bad = entries.filter(e => level(e) !== 'ok'), ok = entries.filter(e => level(e) === 'ok')
-  const make = (e: ReportEntry) => { const d = e.declaration, title = visible(d.source.replace(/\s*\n\s*/g, ' ')); return { line: d.line, level: level(e), label: `${t.line(d.line)} \u00b7 ${t.kind[d.kind]} \u00b7 ${title.length > 120 ? title.slice(0, 120) + '\u2026' : title}`, title, problems: e.diagnostics.map(p => visible([p.effect, p.cause, p.position].filter(Boolean).join(' '))), facts: e.facts.map(visible) } }
+  const make = (e: ReportEntry) => { const d = e.declaration, title = visible(d.source.replace(/\s*\n\s*/g, ' ')); return { line: d.line, level: level(e), label: `${t.line(d.line)} \u00b7 ${t.kind[d.kind]} \u00b7 ${title.length > 120 ? title.slice(0, 120) + '\u2026' : title}`, title, problems: [...e.diagnostics.map((p): Problem => ({ text: visible([p.effect, p.cause].filter(Boolean).join(' ')), ...(p.position ? { frame: visible(p.position) } : {}) })), ...(e.hints ?? []).map((h): Problem => ({ text: visible(h) }))], facts: e.facts.filter(f => !e.hints?.includes(f)).map(visible) } }
   const all = (input.showOk ? [...bad, ...ok] : bad).map(make)
   return { name: name(inspection.path), path: inspection.path, summary: t.summary(entries.length, bad.length), scope: lines ? t.selectionScope(...lines) : undefined, excluded: inspection.excludedBy ? t.excluded(inspection.excludedBy.slice(0, 80)) : undefined, banner: input.banner ? { text: t[input.banner], again: input.banner !== 'deleted' } : undefined, rows: all.slice(0, input.shown), showMore: all.length > input.shown ? { text: t.showMore(all.length - input.shown), count: all.length - input.shown } : undefined, okFolded: ok.length && !input.showOk ? { text: t.okFolded(ok.length), count: ok.length } : undefined, empty: entries.length ? undefined : lines ? t.noFieldsInSelection : t.noFields, toCheckHeading: bad.length ? t.toCheckHeading : undefined, copyRows: bad.map(make) }
 }
 export type CheckModel = ReturnType<typeof checkModel>
-export function copyText(model: CheckModel) { return model.copyRows.map(r => `- L${r.line} ${r.title} \u2014 ${r.problems.join('; ')}`).join('\n') }
+export function copyText(model: CheckModel) { return model.copyRows.map(r => `- L${r.line} ${r.title} \u2014 ${r.problems.map(p => p.text).join('; ')}`).join('\n') }
 export function selectionLines(from: { line: number; ch: number }, to: { line: number; ch: number }): [number, number] { return [from.line + 1, to.line > from.line && to.ch === 0 ? to.line : to.line + 1] }
 export function relocateLine(before: string[], now: string[], line: number): number | undefined {
   const raw = before[line - 1]
@@ -56,6 +57,8 @@ export function helpModel(input: { topic: TopicId; name?: string; env: GuideEnvi
     const value = v === undefined || v === 'unknown' ? t.envUnknown : typeof v === 'boolean' ? v ? t.valueOn : t.valueOff : typeof v === 'object' ? v.values.length ? v.values.join(', ') + (v.rest ? `, ${t.valueMore(v.rest)}` : '') : t.valueNone : String(v)
     return `${t.settingLine(t.settingName[key], value)}\n${SETTING_NOTES[key][locale].replace(/\s*\((?:topic|\uC8FC\uC81C)\s[^)]*\)\s*$/, '')}`
   }
+  // The guide names topics by id ("Topic inputs", "Other topics: templates, …"); people see the topic buttons' names.
+  const topicWords = (s: string) => s.replace(/((?:[Tt]opics?|\uC8FC\uC81C):?\s)([a-z_]+(?:, [a-z_]+)*)/g, (_, lead: string, ids: string) => lead + ids.split(', ').map(id => (TOPICS as readonly string[]).includes(id) ? t.topics[id] : id).join(', '))
   const blocks: HelpBlock[] = parts.map(p => {
     if (p.kind === 'missing') return { kind: 'missing', text: t.helpNoMatch(p.name), closest: p.closest }
     if (p.kind === 'example') { const v = input.verdicts.get(p.example); return { kind: 'example', text: p.example.text, caption: p.caption, verdict: v ? t.verdict[v.code] + (v.code === 'warning' && v.detail ? `: ${v.detail}` : '') : undefined } }
@@ -64,7 +67,7 @@ export function helpModel(input: { topic: TopicId; name?: string; env: GuideEnvi
     if (p.kind === 'needs') return { kind: 'line', text: needs(p.what[locale], p.dependency) }
     if (p.kind === 'entry') return { kind: 'line', text: `${p.name}: ${p.note}` }
     if (p.kind === 'action') return { kind: 'line', text: `${p.keys}\n${p.need ? needs(p.name, p.need) : t.needsOnlyMetaBind}` }
-    return { kind: 'line', text: p.kind === 'list' ? p.full : p.text }
+    return { kind: 'line', text: p.kind === 'list' ? p.full : topicWords(p.text) }
   })
   return { topics: TOPICS.map(id => ({ id, text: t.topics[id] })), environment, blocks }
 }

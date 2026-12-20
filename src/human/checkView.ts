@@ -117,14 +117,14 @@ export class CheckView extends ItemView {
     if (model.scope) root.createEl('p', { text: model.scope })
     if (model.excluded) root.createEl('p', { text: model.excluded })
     if (model.banner) { const banner = root.createDiv({ cls: 'verbex-meta-bind-bridge-banner' }); banner.createSpan({ text: model.banner.text + ' ' }); if (model.banner.again) this.button(banner, t.checkAgain, () => { void this.recheck() }) }
-    if (model.banner?.again !== false) this.button(root, t.checkAgain, () => { void this.recheck() })
+    if (!model.banner) this.button(root, t.checkAgain, () => { void this.recheck() })
     this.button(root, t.copyResult, () => { void navigator.clipboard.writeText(copyText(model)).then(() => new Notice(t.copied)) })
     if (model.empty) root.createEl('p', { text: model.empty })
     if (model.toCheckHeading) root.createEl('h4', { text: model.toCheckHeading })
     for (const entry of model.rows) {
       const row = root.createDiv({ cls: `verbex-meta-bind-bridge-row verbex-meta-bind-bridge-row-${entry.level}` })
       const button = this.button(row, entry.label, () => { void this.navigate(entry.line) }); button.title = entry.title
-      for (const problem of entry.problems) row.createEl('p', { text: problem })
+      for (const problem of entry.problems) { row.createEl('p', { text: problem.text }); if (problem.frame) row.createEl('pre', { cls: 'verbex-meta-bind-bridge-frame', text: problem.frame }) }
       if (entry.facts.length) { const details = row.createEl('details'); details.createEl('summary', { text: t.details }); for (const fact of entry.facts) details.createEl('p', { text: fact }) }
     }
     if (model.showMore) this.button(root, model.showMore.text, () => { this.shown += 100; this.render() })

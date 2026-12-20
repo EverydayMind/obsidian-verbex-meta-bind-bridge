@@ -142,7 +142,7 @@ function inspect(declaration: ParsedDeclaration, context: Inspection, extra: Dia
   const { facts } = entry
   const js = context.settings.enableJs === true
   switch (details.kind) {
-    case 'input': facts.push(...inputFacts(details, context, diagnostics)); break
+    case 'input': facts.push(...inputFacts(details, context, diagnostics)); if (details.hints.length) entry.hints = [...details.hints]; break
     case 'view': {
       facts.push(`View type: ${details.type}.`)
       const parts: ViewPart[] = details.template.map((part) => {
