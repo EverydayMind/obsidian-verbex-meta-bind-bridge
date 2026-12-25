@@ -8,7 +8,7 @@ Verbex가 관리하는 저장 노트 검사 안내 계약이다.
 
 ## 호스트 동작
 
-모델이 로컬 쓰기 도구로 Markdown 노트를 저장한 뒤(적용 완료, 부분 적용 제외), 저장된 글에 trigger가 대소문자 그대로 포함되고 검사 도구가 이번 요청에 노출된 승인·활성 도구이면 호스트가 그 쓰기 도구 결과 끝에 사실 한 줄을 붙인다. 해당 도구가 여럿이면 provider id 순, 같은 provider 안에서는 도구 이름 순으로 첫 하나만 가리킨다.
+모델이 로컬 쓰기 도구로 Markdown 노트를 저장한 뒤(적용 완료, 부분 적용 제외), 저장된 글에 trigger가 대소문자 그대로 포함되면 호스트가 그 쓰기 도구 결과 끝에 provider마다 사실 한 줄을 붙인다. 가리키는 도구는 이번 요청에 노출된 승인·활성 도구이거나, 이번 요청에는 없지만 승인·준비·제외·예산 재검사를 통과해 다음 요청부터 정의가 실리는 도구다. 줄은 provider id 순이며, 같은 provider 안에서는 이번 요청에 있는 도구를 먼저, 그다음 도구 이름 순으로 첫 하나만 가리킨다.
 
 - 한국어: `[하네스 사실] 저장한 노트에 <provider 이름> 검사 대상 문법이 있습니다. 저장된 노트는 아직 검사되지 않았습니다. <도구>({"path":"<경로>"})로 검사할 수 있습니다.`
 - 영어: `[Harness fact] The saved note contains syntax that <provider name> checks. The saved note has not been checked yet. You can check it with <tool>({"path":"<path>"}).`
