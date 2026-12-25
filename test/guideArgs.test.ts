@@ -24,7 +24,7 @@ it('says how a table of the same note reads the chosen value, for inputs that st
   for (const name of Object.keys(INPUT_TYPES)) expect(show(name).includes(FILTER_A_TABLE.en), name).toBe(ONE_CHOICE_INPUTS.includes(name))
   for (const locale of ['en', 'ko'] as const) {
     expect(renderGuide({ topic: 'bind_targets' }, off, new Map(), locale)).toContain(FILTER_A_TABLE[locale])
-    for (const code of ['WHERE !this.person OR owner = this.person', 'if(this.person, owner == this.person, true)', 'option([[Kim]], Kim)']) expect(FILTER_A_TABLE[locale]).toContain(code)
+    for (const code of ['WHERE !this.person OR owner = this.person', 'if(this.person, owner == this.person, true)', 'option([[Kim]], Kim)', 'this["due date"]', 'row["due date"]', 'note["due date"]']) expect(FILTER_A_TABLE[locale]).toContain(code)
   }
   expect(renderGuide({ topic: 'views' }, off, new Map(), 'en')).toContain('For a table of notes filtered by a chosen value use a Dataview or Bases block, see topic bind_targets.')
 })

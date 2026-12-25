@@ -95,10 +95,11 @@ function writeFact(target: BindTarget, context: Inspection): string {
 
 /** Meta Bind takes only single quotes as delimiters: double quotes around a choice are saved in the property. */
 function quotedOptionFact(values: unknown[]): string | undefined {
-  const value = values.find((item) => typeof item === 'string' && /^"[^"]*"$/.test(item)) as string | undefined
-  if (value === undefined) return undefined
-  const inner = value.slice(1, -1)
-  return `The double quotes in ${showValue(value)} are saved as part of the value; without them: option(${!inner || /[(),']/.test(inner) ? `'${inner.replace(/['\\]/g, '\\$&')}'` : inner}).`
+  const quoted = values.filter((item): item is string => typeof item === 'string' && /^"[^"]*"$/.test(item))
+  if (!quoted.length) return undefined
+  const inner = quoted[0].slice(1, -1), long = inner.length > 40, more = quoted.length - 1
+  const plain = !inner || /[(),']/.test(inner) ? `'${inner.replace(/['\\]/g, '\\$&')}'` : inner
+  return `The double quotes in ${showValue(long ? `"${inner.slice(0, 40)}…` : quoted[0])}${more ? ` and in ${more} more choice${more > 1 ? 's' : ''}` : ''} are saved as part of the value. To save it without them, write ${long ? 'single quotes instead' : `${plain} in its place`}.`
 }
 
 function inputFacts(details: Extract<NonNullable<ParsedDeclaration['details']>, { kind: 'input' }>, context: Inspection, diagnostics: Diagnostic[]): string[] {

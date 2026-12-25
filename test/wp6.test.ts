@@ -83,7 +83,12 @@ it('counts omitted options and bounds the added result text', async () => {
 it('says that double quotes around a choice are saved with the value', async () => {
   const provider = createBridgeRuntime(ports(), '1').provider
   const fact = async (choices: string) => (await provider.callTool('note_fields', { path: PATH, text: inline(`INPUT[inlineSelect(${choices}):done]`) })).content[0].text.split('\n').find((line) => line.includes('double quotes'))?.trim()
-  expect(await fact('option("", All),option(a)')).toBe('The double quotes in "\\"\\"" are saved as part of the value; without them: option(\'\').')
-  expect(await fact('option("todo"),option(done)')).toBe('The double quotes in "\\"todo\\"" are saved as part of the value; without them: option(todo).')
+  expect(await fact('option("", All),option(a)')).toBe('The double quotes in "\\"\\"" are saved as part of the value. To save it without them, write \'\' in its place.')
+  expect(await fact('option("todo"),option(done)')).toBe('The double quotes in "\\"todo\\"" are saved as part of the value. To save it without them, write todo in its place.')
+  expect(await fact('option("a", A),option(b),option("c")')).toContain('"\\"a\\"" and in 1 more choice are saved')
+  expect(await fact('option("a"),option("b"),option("c")')).toContain(' and in 2 more choices are saved')
+  const long = await fact(`option("${'x'.repeat(500)}"),option(a)`)
+  expect(long).toContain('write single quotes instead.')
+  expect(long!.length).toBeLessThan(200)
   for (const fine of ["option('', All),option(a)", 'option(a),option(b)', 'option([[Kim]], Kim)', 'option(say "hi")']) expect(await fact(fine), fine).toBeUndefined()
 })
