@@ -1,5 +1,5 @@
 import { actions } from '../metabind/buttonActionKeys'
-import { CONTENT, ENTRY_NOTES, SETTING_NOTES, IMAGE_OPTION_QUERY_NOTE, OPTION_QUERY_NEEDS, type Block, type Example, type TopicId } from './content'
+import { CONTENT, ENTRY_NOTES, SETTING_NOTES, IMAGE_OPTION_QUERY_NOTE, OPTION_QUERY_NEEDS, FILTER_A_TABLE, ONE_CHOICE_INPUTS, type Block, type Example, type TopicId } from './content'
 import { ACTION_NEEDS, ARGUMENT_NEEDS, INPUT_FAMILIES, BUTTON_STYLES, DEPENDENCIES, INPUT_ARGUMENTS, INPUT_TYPES, SETTINGS, VIEW_ARGUMENTS, VIEW_TYPES, type Argument, type DependencyId } from './facts'
 import type { DisplayList, GuideEnvironment } from './environment'
 import { lookup } from './lookup'
@@ -63,6 +63,7 @@ export function guideParts(input: {topic: TopicId; name?: string}, env: GuideEnv
         parts.push({ kind: 'args', items, text: items.map(({ name, note }) => `- ${name}: ${note}`).join('\n') })
         if ((ARGUMENT_NEEDS.optionQuery.types as readonly string[]).includes(e.name)) argumentNeeds(OPTION_QUERY_NEEDS.input)
         const family = INPUT_FAMILIES.find(group => group.includes(e.name))
+        if (ONE_CHOICE_INPUTS.includes(e.name)) line(FILTER_A_TABLE[locale])
         if (family) { const names = family.filter(name => name !== e.name); parts.push({ kind: 'related', names, text: `Related inputs: ${names.join(', ')}.` }) }
       }
       if (e.kind === 'arg' || e.kind === 'viewarg') { const a = (e.kind === 'arg' ? INPUT_ARGUMENTS : VIEW_ARGUMENTS)[e.name]; line(`Applies to: ${a.types?.join(', ') ?? 'all types'}; values: ${forms(a)}.`) }

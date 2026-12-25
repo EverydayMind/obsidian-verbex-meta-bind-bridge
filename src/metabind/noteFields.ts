@@ -93,6 +93,14 @@ function writeFact(target: BindTarget, context: Inspection): string {
   return target.storageType === 'frontmatter' ? `${propertyPath(target)} in ${target.storagePath}` : describeTarget(target)
 }
 
+/** Meta Bind takes only single quotes as delimiters: double quotes around a choice are saved in the property. */
+function quotedOptionFact(values: unknown[]): string | undefined {
+  const value = values.find((item) => typeof item === 'string' && /^"[^"]*"$/.test(item)) as string | undefined
+  if (value === undefined) return undefined
+  const inner = value.slice(1, -1)
+  return `The double quotes in ${showValue(value)} are saved as part of the value; without them: option(${!inner || /[(),']/.test(inner) ? `'${inner.replace(/['\\]/g, '\\$&')}'` : inner}).`
+}
+
 function inputFacts(details: Extract<NonNullable<ParsedDeclaration['details']>, { kind: 'input' }>, context: Inspection, diagnostics: Diagnostic[]): string[] {
   const { type, target, args, hints } = details
   const binding = target && valueFacts(target, context)
@@ -112,6 +120,8 @@ function inputFacts(details: Extract<NonNullable<ParsedDeclaration['details']>, 
       while (shown > 0 && `Allowed options: ${values.slice(0, shown).join(', ')}. (${values.length - shown} omitted)`.length > 900) shown--
     }
     facts.push(shown === values.length ? `Allowed options: ${values.join(', ')}.` : `Allowed options: ${values.slice(0, shown).join(', ')}. (${values.length - shown} omitted)`)
+    const quoted = quotedOptionFact(options.map((arg) => arg.value))
+    if (quoted) facts.push(quoted)
   }
   if (!context.suppressRendering && ['select', 'inlineSelect'].includes(type) && !dynamic.length && value !== undefined && value !== null &&
     !options.some((arg) => arg.value === value)) diagnostics.push({ level: 'warning', effect: 'Meta Bind shows no option selected.' })

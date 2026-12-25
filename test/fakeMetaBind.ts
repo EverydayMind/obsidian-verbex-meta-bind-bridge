@@ -45,6 +45,8 @@ export function target(source: string, origin = PATH): BindTarget {
 const arg = (type: string, value: unknown) => ({ value, getConfig() { return { type } } })
 function literal(value: string): unknown {
   if (value.startsWith("'")) return value.slice(1, -1).replace(/\\(['\\])/g, '$1')
+  // Meta Bind 1.5.1 takes only single quotes as delimiters: double quotes stay in the value.
+  if (value.startsWith('"')) return value
   try { return JSON.parse(value) } catch { return value }
 }
 

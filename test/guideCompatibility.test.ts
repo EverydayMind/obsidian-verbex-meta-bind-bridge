@@ -81,7 +81,7 @@ function legacyRenderGuide(input: {topic: TopicId; name?: string}, env: GuideEnv
 
 
 import { describe, expect, it } from 'vitest'
-import { TOPICS, IMAGE_OPTION_QUERY_NOTE, OPTION_QUERY_NEEDS } from '../src/guide/content'
+import { TOPICS, IMAGE_OPTION_QUERY_NOTE, OPTION_QUERY_NEEDS, FILTER_A_TABLE, ONE_CHOICE_INPUTS } from '../src/guide/content'
 import { ARGUMENT_NEEDS, INPUT_FAMILIES } from '../src/guide/facts'
 import { ENTRIES } from '../src/guide/lookup'
 import { renderGuide } from '../src/guide/render'
@@ -108,6 +108,7 @@ describe('guide rendering compatibility', () => {
         const args = Object.entries(INPUT_ARGUMENTS).filter(([, a]) => !a.types || a.types.includes(entry.name)).map(([n]) => n)
         added.push(...args.map(n => `- ${n}: ${(n === 'optionQuery' && ['imageSuggester', 'imageListSuggester'].includes(entry.name) ? IMAGE_OPTION_QUERY_NOTE : ENTRY_NOTES['arg:' + n])[locale]}`))
         if ((ARGUMENT_NEEDS.optionQuery.types as readonly string[]).includes(entry.name)) added.push(`${OPTION_QUERY_NEEDS.input[locale]} needs Dataview \u2014 ${dep(env, 'dataview', false)}.`)
+        if (ONE_CHOICE_INPUTS.includes(entry.name)) added.push(FILTER_A_TABLE[locale])
         const family = INPUT_FAMILIES.find(f => f.includes(entry.name))
         if (family) added.push(`Related inputs: ${family.filter(n => n !== entry.name).join(', ')}.`)
       } else if (entry?.kind === 'arg' && entry.name === 'optionQuery') {

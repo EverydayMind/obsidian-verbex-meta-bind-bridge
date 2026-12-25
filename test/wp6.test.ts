@@ -79,3 +79,11 @@ it('counts omitted options and bounds the added result text', async () => {
   expect(normal.content[0].text).toContain('Allowed options: "a", "b".')
   expect(normal.content[0].text).not.toContain('omitted)')
 })
+
+it('says that double quotes around a choice are saved with the value', async () => {
+  const provider = createBridgeRuntime(ports(), '1').provider
+  const fact = async (choices: string) => (await provider.callTool('note_fields', { path: PATH, text: inline(`INPUT[inlineSelect(${choices}):done]`) })).content[0].text.split('\n').find((line) => line.includes('double quotes'))?.trim()
+  expect(await fact('option("", All),option(a)')).toBe('The double quotes in "\\"\\"" are saved as part of the value; without them: option(\'\').')
+  expect(await fact('option("todo"),option(done)')).toBe('The double quotes in "\\"todo\\"" are saved as part of the value; without them: option(todo).')
+  for (const fine of ["option('', All),option(a)", 'option(a),option(b)', 'option([[Kim]], Kim)', 'option(say "hi")']) expect(await fact(fine), fine).toBeUndefined()
+})

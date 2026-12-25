@@ -31,6 +31,14 @@ const ex = (text: string, check: ExampleCheck = 'parse', caption?: Localized): B
 const block = (language: NonNullable<Example['language']>, text: string, check: ExampleCheck, caption?: Localized): Block =>
   ({ kind: 'example', example: { text, place: 'block', check, language }, caption })
 
+// Checked in a test vault with Dataview 0.5.68 and the Bases of Obsidian 1.14.4: property unset, empty, a link and plain text; each choice picked in the rendered note.
+export const FILTER_A_TABLE: Localized = {
+  en: 'To filter a table of the same note by the chosen value, read it as this.property. Dataview block: WHERE !this.person OR owner = this.person. Bases block, as a filter: if(this.person, owner == this.person, true); with !this.person || … nothing shows before a choice is made. Both show every note while the property is empty; a choice for all notes is option(\'\', All). The value of each option must be what the notes hold: where owner is a link, write option([[Kim]], Kim). A memory^ value cannot be read there.',
+  ko: '같은 노트의 표를 고른 값으로 거르려면 this.속성으로 읽습니다. Dataview 블록: WHERE !this.person OR owner = this.person. Bases 블록의 필터: if(this.person, owner == this.person, true). !this.person || …로 쓰면 고르기 전에는 아무것도 보이지 않습니다. 둘 다 속성이 비어 있는 동안에는 모든 노트를 보입니다. 모두 보는 선택지는 option(\'\', 전체)입니다. 선택지의 값은 노트에 적힌 값과 같아야 합니다. owner가 링크면 option([[Kim]], Kim)으로 씁니다. memory^ 값은 거기서 읽을 수 없습니다.',
+}
+// Inputs that store one chosen value; their entries tell how a table reads it.
+export const ONE_CHOICE_INPUTS = ['select', 'inlineSelect', 'suggester']
+
 export const CONTENT: Record<TopicId, Topic> = {
   overview: {
     title: { en: 'Overview', ko: '개요' },
@@ -98,6 +106,7 @@ export const CONTENT: Record<TopicId, Topic> = {
       ex('INPUT[toggle:memory^showDetails]'),
       ex('INPUT[toggle:globalMemory^darkPreview]'),
       t('- In a VIEW expression every bind target is wrapped in braces: {status}, {Other note#status}.', '- VIEW 식에서는 바인드 대상을 중괄호로 감쌉니다: {status}, {Other note#status}.'),
+      t(`- ${FILTER_A_TABLE.en}`, `- ${FILTER_A_TABLE.ko}`),
     ],
   },
   views: {
@@ -118,6 +127,8 @@ export const CONTENT: Record<TopicId, Topic> = {
         '같은 보기나 그 보기가 의존하는 필드가 읽는 속성에 쓰지 않습니다. Meta Bind가 의존 고리로 보고하고 노트가 멈출 수 있습니다.'),
       { kind: 'list', list: 'viewArguments' },
       t('A math view is not JavaScript. For JavaScript, see topic javascript.', 'math 보기는 JavaScript가 아닙니다. JavaScript는 주제 javascript.'),
+      t('A view shows one value, not a list of notes. For a table of notes filtered by a chosen value use a Dataview or Bases block, see topic bind_targets.',
+        '보기는 값 하나를 보이며 노트 목록을 만들지 않습니다. 고른 값으로 거른 노트 표는 Dataview나 Bases 블록으로 만듭니다. 주제 bind_targets.'),
     ],
   },
   buttons: {
@@ -259,7 +270,7 @@ export const ENTRY_NOTES: Record<string, Localized> = {
   'arg:stepSize': { en: 'The step between values (default 1).', ko: '값 사이 간격(기본 1).' },
   'arg:offValue': { en: 'The value stored when the toggle is off (default false).', ko: '토글이 꺼졌을 때 저장할 값(기본 false).' },
   'arg:onValue': { en: 'The value stored when the toggle is on (default true).', ko: '토글이 켜졌을 때 저장할 값(기본 true).' },
-  'arg:option': { en: 'One choice: option(value) or option(value, shown name). Repeat it for each choice.', ko: '선택지 하나: option(값) 또는 option(값, 보일 이름). 선택지마다 되풀이.' },
+  'arg:option': { en: 'One choice: option(value) or option(value, shown name). Repeat it for each choice. Double quotes are saved as part of the value; an empty value is option(\'\').', ko: '선택지 하나: option(값) 또는 option(값, 보일 이름). 선택지마다 되풀이. 큰따옴표는 값의 일부로 저장됨. 빈 값은 option(\'\').' },
   'arg:optionQuery': { en: 'Choices from the notes a Dataview source finds: a folder in double quotes, a #tag or a link — a source, not a full query (no LIST, TABLE, WHERE). For the image suggesters, a folder of images.', ko: 'Dataview 원천이 찾은 노트가 선택지: 큰따옴표로 감싼 폴더, #태그, 링크 — 원천이지 쿼리가 아님(LIST·TABLE·WHERE 없음). 그림 suggester는 그림 폴더.' },
   'arg:placeholder': { en: 'Grey hint text shown while the field is empty.', ko: '필드가 비어 있을 때 보이는 흐린 안내 글.' },
   'arg:showcase': { en: 'Shows the declaration together with the field, for notes that explain fields.', ko: '필드와 함께 선언을 보임(필드를 설명하는 노트용).' },
