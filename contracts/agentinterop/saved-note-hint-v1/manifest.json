@@ -7,7 +7,7 @@
   "files": [
     {
       "path": "README.md",
-      "sha256": "e664b0d66be952a60d8e37c638308cd9e8cd1511c3854d9499849960b8137e39"
+      "sha256": "c151e783c83b6b852cae9bf6e953189f4ddc48f861e19d25bee1cb38a5b0a1d9"
     },
     {
       "path": "protocol.ts",
